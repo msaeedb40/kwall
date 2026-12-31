@@ -1,30 +1,27 @@
 import { Routes } from '@angular/router';
+import { FEATURE_MODULES } from './core/config/feature-modules.config';
+import { ShellComponent } from './layouts/shell/shell.component';
 
-export interface FeatureRouteMeta {
-  readonly path: string;
-  readonly title: string;
-}
-
-export const FEATURE_MODULES: ReadonlyArray<FeatureRouteMeta> = [
-  { path: 'overview', title: 'Security Overview' },
-  { path: 'security', title: 'Security Posture' },
-  { path: 'network', title: 'Network Observability' },
-  { path: 'firewall', title: 'Firewall Management' },
-  { path: 'threats', title: 'Threat Monitoring' },
-  { path: 'runtime', title: 'Runtime Security' },
-  { path: 'flows', title: 'Flow Analytics' },
-  { path: 'observability', title: 'eBPF Observability' },
-  { path: 'metrics', title: 'Metrics & Performance' },
-  { path: 'logs', title: 'Log Management' },
-  { path: 'events', title: 'Unified Events' },
-  { path: 'kubernetes', title: 'Kubernetes Security' },
-  { path: 'xdr', title: 'XDR' },
-  { path: 'incidents', title: 'Incident Management' },
-  { path: 'threat-intelligence', title: 'Threat Intelligence' },
-  { path: 'soar', title: 'SOAR' },
-  { path: 'administration', title: 'Administration' },
-];
-
+/**
+ * Data-driven lazy routes generated from a single source of truth (`FEATURE_MODULES`).
+ * Eliminates 17 duplicate route entries and ensures navigation stays in sync.
+ */
 export const routes: Routes = [
-  { path: '', redirectTo: 'overview', pathMatch: 'full' },
+  {
+    path: '',
+    component: ShellComponent,
+    children: [
+      { path: '', redirectTo: 'overview', pathMatch: 'full' },
+      ...FEATURE_MODULES.map((meta) => ({
+        path: meta.path,
+        data: {
+          headingId: `${meta.path}-heading`,
+          title: meta.title,
+          endpoint: meta.endpoint,
+        },
+        loadComponent: () =>
+          import('./shared/components/module-view.component').then((m) => m.ModuleViewComponent),
+      })),
+    ],
+  },
 ];

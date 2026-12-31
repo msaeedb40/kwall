@@ -1,8 +1,34 @@
 import { ApplicationConfig } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import {
+  provideHttpClient,
+  withInterceptors,
+  withXsrfConfiguration,
+} from '@angular/common/http';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
+import { APP_CONFIG, DEFAULT_APP_CONFIG } from './core/config/app-config';
+import {
+  retryInterceptor,
+  timeoutInterceptor,
+  traceIdInterceptor,
+  xsrfInterceptor,
+} from './core/interceptors/http.interceptors';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideRouter(routes), provideHttpClient()],
+  providers: [
+    provideRouter(routes, withComponentInputBinding()),
+    { provide: APP_CONFIG, useValue: DEFAULT_APP_CONFIG },
+    provideHttpClient(
+      withXsrfConfiguration({
+        cookieName: DEFAULT_APP_CONFIG.xsrfCookieName,
+        headerName: DEFAULT_APP_CONFIG.xsrfHeaderName,
+      }),
+      withInterceptors([
+        traceIdInterceptor,
+        xsrfInterceptor,
+        timeoutInterceptor,
+        retryInterceptor,
+      ])
+    ),
+  ],
 };
