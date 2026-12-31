@@ -19,6 +19,24 @@ export interface HealthResponse {
   readonly healthy: boolean;
 }
 
+export interface ResourceItem {
+  readonly id: string;
+  readonly module: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly version: number;
+}
+
+export interface CreateResourceRequest {
+  readonly name: string;
+  readonly enabled?: boolean;
+}
+
+export interface UpdateResourceRequest {
+  readonly name?: string;
+  readonly enabled?: boolean;
+}
+
 export type RestModulePath =
   | '/api/v1/dashboard'
   | '/api/v1/security'

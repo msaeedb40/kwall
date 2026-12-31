@@ -37,4 +37,12 @@ mod tests {
     fn router_constructs_cleanly() {
         let _router = routes::build_router();
     }
+
+    #[test]
+    fn cors_allows_explicit_origins_only() {
+        assert!(middleware::is_allowed_origin("http://localhost:4200"));
+        assert!(middleware::is_allowed_origin("https://app.kwall.io"));
+        assert!(!middleware::is_allowed_origin("*"));
+        assert!(!middleware::is_allowed_origin("https://evil.example"));
+    }
 }
