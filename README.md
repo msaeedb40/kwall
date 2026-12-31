@@ -92,10 +92,12 @@ kwall/
 
 - [docs/docs.md](./docs/docs.md) — full documentation index (`v1.0.0`).
 - [docs/architecture/0001-core-invariants.md](./docs/architecture/0001-core-invariants.md) — core architectural invariants.
-- [docs/architecture/branch-pipeline.md](./docs/architecture/branch-pipeline.md) — GitHub branch promotion pipeline (`works` → `securitycheck` → `main`).
+- [docs/architecture/crates-and-operator.md](./docs/architecture/crates-and-operator.md) — all 34 Rust crates, `p95/p99` latency profiling, `kwall-operator` CRDs/controllers, and `kwall-secobs` / `kwall-D3`.
+- [docs/architecture/branch-pipeline.md](./docs/architecture/branch-pipeline.md) — GitHub branch promotion pipeline (`works` → `securitycheck` → `main`) and all 5 workflows.
 - [docs/api/api.md](./docs/api/api.md) & [docs/api/openapi.yaml](./docs/api/openapi.yaml) — REST, CRUD, WebSocket, and RBAC API docs.
-- [docs/security/security.md](./docs/security/security.md) — RBAC, CSRF/XSRF, CORS, eBPF verifier boundary, and container hardening.
+- [docs/security/security.md](./docs/security/security.md) — RBAC, CSRF/XSRF, CORS, eBPF verifier boundary, Gitleaks/`cargo-audit`, and container hardening.
 - [docs/deployment/deployment.md](./docs/deployment/deployment.md) — Docker, `kwall-db`, OpenTelemetry, Prometheus Operator, and Helm deployment guide.
+- [docs/deployment/database.md](./docs/deployment/database.md) — PostgreSQL 17 operational schema (`001`–`012`) and indexing strategy.
 
 ---
 
@@ -138,12 +140,18 @@ helm upgrade --install kwall ./deployments/kwall-helm \
 
 ---
 
-## GitHub Branch Pipeline
+## GitHub Workflows & Branch Pipeline
 
 | Branch | Role | Allowed PR Target |
 |---|---|---|
 | `works` | Development | `securitycheck` only (**never `main`**) |
 | `securitycheck` | Security validation & CI gate | `main` |
-| `main` | Production releases | — |
+| `main` | Production releases (`v1.0.0`) | — |
 
-Enforced by [.github/workflows/branch-policy.yml](./.github/workflows/branch-policy.yml) and [.github/workflows/ci.yml](./.github/workflows/ci.yml).
+| Workflow | Purpose |
+|---|---|
+| [.github/workflows/branch-policy.yml](./.github/workflows/branch-policy.yml) | Enforces `works → securitycheck` and `securitycheck → main` (supports `workflow_dispatch`) |
+| [.github/workflows/ci.yml](./.github/workflows/ci.yml) | Format, Clippy, tests, eBPF preflight, SAST, SCA ([.cargo/audit.toml](./.cargo/audit.toml)), Gitleaks ([.gitleaks.toml](./.gitleaks.toml)), and build |
+| [.github/workflows/kwall-test.yml](./.github/workflows/kwall-test.yml) | Focused test suite across Rust, eBPF/CLI, `kwall-secobs`, Helm, and YAML |
+| [.github/workflows/kwall-helm.yml](./.github/workflows/kwall-helm.yml) | Strict `helm lint`, template rendering, schema validation, and chart packaging |
+| [.github/workflows/release.yml](./.github/workflows/release.yml) | Builds `v1.0.0` release archives, generates `install.sh` + `SHA256SUMS.txt`, and publishes GitHub Releases |
