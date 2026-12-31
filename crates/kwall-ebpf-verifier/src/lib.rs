@@ -71,6 +71,7 @@ pub struct PreflightReport {
     pub kernel_version: Option<KernelVersion>,
     pub btf_available: bool,
     pub ringbuf_supported: bool,
+    pub meets_lts_baseline: bool,
     pub fentry_supported: bool,
     pub lsm_bpf_supported: bool,
     pub warnings: Vec<String>,
@@ -98,6 +99,8 @@ impl PreflightReport {
     ) -> Self {
         let mut warnings = Vec::new();
         let ringbuf_supported = kernel_version.is_some_and(|v| v >= KernelVersion::MIN_RINGBUF);
+        let meets_lts_baseline =
+            kernel_version.is_some_and(|v| v >= KernelVersion::RECOMMENDED_LTS);
         let fentry_supported =
             btf_available && kernel_version.is_some_and(|v| v >= KernelVersion::MIN_RINGBUF);
 
@@ -105,6 +108,8 @@ impl PreflightReport {
             warnings.push("unable to determine kernel version".to_owned());
         } else if !ringbuf_supported {
             warnings.push("kernel older than 5.8; BPF Ring Buffer unavailable".to_owned());
+        } else if !meets_lts_baseline {
+            warnings.push("kernel older than recommended 5.15 LTS baseline".to_owned());
         }
         if !btf_available {
             warnings.push(
@@ -120,6 +125,7 @@ impl PreflightReport {
             kernel_version,
             btf_available,
             ringbuf_supported,
+            meets_lts_baseline,
             fentry_supported,
             lsm_bpf_supported,
             warnings,
