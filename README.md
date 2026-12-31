@@ -90,11 +90,12 @@ kwall/
 
 ## Documentation
 
+- [docs/docs.md](./docs/docs.md) — full documentation index (`v1.0.0`).
 - [docs/architecture/0001-core-invariants.md](./docs/architecture/0001-core-invariants.md) — core architectural invariants.
 - [docs/architecture/branch-pipeline.md](./docs/architecture/branch-pipeline.md) — GitHub branch promotion pipeline (`works` → `securitycheck` → `main`).
-- [docs/api/README.md](./docs/api/README.md) & [docs/api/openapi.yaml](./docs/api/openapi.yaml) — REST, CRUD, WebSocket, and RBAC API docs.
-- [docs/security/README.md](./docs/security/README.md) — RBAC, CSRF/XSRF, CORS, eBPF verifier boundary, and container hardening.
-- [docs/deployment/README.md](./docs/deployment/README.md) — Docker, `kwall-db`, OpenTelemetry, Prometheus Operator, and Helm deployment guide.
+- [docs/api/api.md](./docs/api/api.md) & [docs/api/openapi.yaml](./docs/api/openapi.yaml) — REST, CRUD, WebSocket, and RBAC API docs.
+- [docs/security/security.md](./docs/security/security.md) — RBAC, CSRF/XSRF, CORS, eBPF verifier boundary, and container hardening.
+- [docs/deployment/deployment.md](./docs/deployment/deployment.md) — Docker, `kwall-db`, OpenTelemetry, Prometheus Operator, and Helm deployment guide.
 
 ---
 

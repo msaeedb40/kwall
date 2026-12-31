@@ -128,7 +128,7 @@ cargo build --release -p kwall-agent
 ---
 
 ## Related Reading
-- [Documentation Index](../README.md)
+- [Documentation Index](../docs.md)
 - [Database Guide (`kwall-db`)](./database.md)
 - [Crates, Operator & Dashboard Reference](../architecture/crates-and-operator.md)
-- [Security Architecture](../security/README.md)
+- [Security Architecture](../security/security.md)

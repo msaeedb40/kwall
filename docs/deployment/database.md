@@ -64,5 +64,5 @@ Rather than using generic B-tree indexes everywhere, `kwall-db` matches each ind
 ---
 
 ## Related Reading
-- [Deployment Guide](./README.md) — building and running `kwall-db` with Docker and Helm
-- [Security Architecture](../security/README.md) — RBAC rules enforced at the database level
+- [Deployment Guide](./deployment.md) — building and running `kwall-db` with Docker and Helm
+- [Security Architecture](../security/security.md) — RBAC rules enforced at the database level

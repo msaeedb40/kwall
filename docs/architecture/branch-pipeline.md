@@ -1,6 +1,6 @@
-# GitHub Branch Promotion Pipeline
+# GitHub Workflows & Branch Promotion Pipeline
 
-kWALL uses a simple three-branch workflow so changes are tested and security-scanned before they ever reach production. These rules are enforced automatically by GitHub Actions.
+kWALL uses a three-branch promotion model plus five hardened GitHub Actions workflows under [.github/workflows/](../../.github/workflows/). Every workflow uses least-privilege `permissions: contents: read` (elevated only for publishing GitHub Releases), `concurrency` cancellation, and explicit `timeout-minutes`.
 
 ```mermaid
 flowchart LR
@@ -11,7 +11,7 @@ flowchart LR
 
 ---
 
-## The Three Branches
+## 1. Branch Roles
 
 | Branch | Role | Where PRs Come From | Where PRs Can Go |
 |---|---|---|---|
@@ -21,34 +21,42 @@ flowchart LR
 
 ---
 
-## Branch Policy Enforcement (`branch-policy.yml`)
+## 2. All 5 GitHub Actions Workflows
 
-Whenever a pull request targeting `securitycheck` or `main` is opened, updated, reopened, or edited, [.github/workflows/branch-policy.yml](../../.github/workflows/branch-policy.yml) checks the source branch:
-
-- `works → securitycheck` is **allowed**.
-- `securitycheck → main` is **allowed**.
-- Every other transition—including `works → main`—**fails immediately**.
-
----
-
-## Continuous Integration (`ci.yml`)
-
-Every push to `works`, `securitycheck`, or `main`—and every pull request to `securitycheck` or `main`—runs [.github/workflows/ci.yml](../../.github/workflows/ci.yml):
-
-| CI Job | What It Checks |
-|---|---|
-| `rust-checks` | Formatting (`cargo fmt --check`), Clippy (`-D warnings`), and tests for both the root Rust workspace and `kwall-operator`. |
-| `ebpf-checks` | Tests `kwall-ebpf-events`, `kwall-ebpf-maps`, `kwall-ebpf-verifier`, and `kwall-ebpf-loader`, then runs `kwall-cli preflight` to report host kernel/BTF capabilities. |
-| `sast` | Confirms zero `unsafe` code in the root Rust workspace (`-F unsafe-code`), zero explicit `any` in `kwall-secobs/src/`, and zero `localStorage` usage in `kwall-secobs/src/`. |
-| `sca` | Audits Rust crates with `rustsec/audit-check@v2` and audits npm packages with `npm audit --audit-level=high` in `kwall-secobs`. |
-| `secret-scan` | Runs Gitleaks across the full git history to catch accidentally committed secrets. |
-| `build` | After `rust-checks` and `ebpf-checks` pass, builds the Rust workspace and runs a production Angular build (`npm ci && npm run build`). |
+| Workflow | File | Triggers | What It Does |
+|---|---|---|---|
+| `kwall-branch-policy` | [branch-policy.yml](../../.github/workflows/branch-policy.yml) | PRs targeting `securitycheck` / `main`, plus manual `workflow_dispatch` (`head_ref`, `base_ref`) | Enforces `works → securitycheck` and `securitycheck → main`; rejects direct `works → main` PRs. |
+| `kwall-ci` | [ci.yml](../../.github/workflows/ci.yml) | Push to `works`, `securitycheck`, `main`; PRs to `securitycheck`, `main` | Full CI gate with Rust (`Swatinem/rust-cache@v2`) and npm caching. |
+| `kwall-test` | [kwall-test.yml](../../.github/workflows/kwall-test.yml) | Push/PR on `works`, `securitycheck`, `main`; `workflow_dispatch` | Focused test suite across Rust, eBPF/CLI, `kwall-secobs`, Helm, and YAML validation. |
+| `kwall-helm` | [kwall-helm.yml](../../.github/workflows/kwall-helm.yml) | Push/PR touching `deployments/kwall-helm/**`, `infrastructure/**`, or `kwall-helm.yml`; `workflow_dispatch` | Strict `helm lint`, template rendering, YAML/JSON schema checks, and chart packaging (`*.tgz`). |
+| `kwall-release` | [release.yml](../../.github/workflows/release.yml) | Tag push `v*.*.*`, or manual `workflow_dispatch` (default `v1.0.0`) | Validates semver, builds Rust & `kwall-secobs` artifacts, generates `install.sh` + `SHA256SUMS.txt`, and publishes the GitHub Release. |
 
 ---
 
-## Running Checks Locally
+## 3. `kwall-ci` Jobs Breakdown
 
-Run the same checks on your machine before pushing:
+| Job | Timeout | Checks |
+|---|---|---|
+| `rust-checks` | 30m | `cargo fmt --check`, `cargo clippy -- -D warnings`, and `cargo test` for both root workspace and `kwall-operator` (cached with `Swatinem/rust-cache@v2`). |
+| `ebpf-checks` | 15m | Tests `kwall-ebpf-events`, `kwall-ebpf-maps`, `kwall-ebpf-verifier`, and `kwall-ebpf-loader`, then runs `kwall-cli preflight`. |
+| `sast` | 15m | Confirms zero `unsafe` code (`-F unsafe-code`), zero explicit `any` in `kwall-secobs/src/`, and zero `localStorage` usage in `kwall-secobs/src/`. |
+| `sca` | 15m | Runs `rustsec/audit-check@v2` (respects [.cargo/audit.toml](../../.cargo/audit.toml)) and `npm audit --audit-level=high` in `kwall-secobs` (cached npm). |
+| `secret-scan` | 10m | Runs `gitleaks/gitleaks-action@v2` with `fetch-depth: 0` (respects [.gitleaks.toml](../../.gitleaks.toml)). |
+| `build` | 30m | Depends on `rust-checks` and `ebpf-checks`; builds the Rust workspace and runs `npm ci && npm run build` in `kwall-secobs`. |
+
+---
+
+## 4. `kwall-release` (`v1.0.0`) & `install.sh`
+
+When a `v*.*.*` tag (e.g. `v1.0.0`) is pushed:
+1. **`validate-version`** confirms `^v[0-9]+\.[0-9]+\.[0-9]+$`.
+2. **`build-rust`** compiles release binaries (`kwall-agent`, `kwall-server`, `kwall-api`, `kwall-cli`) + `kwall-operator` and archives `kwall-${VERSION}-linux-x86_64.tar.gz`.
+3. **`build-secobs`** builds the production Angular bundle and archives `kwall-secobs-${VERSION}.tar.gz`.
+4. **`github-release`** generates **`install.sh`** (verifies checksums, installs binaries to `/usr/local/bin`, writes safe default `/etc/kwall/kwall.toml` in `audit` mode, validates config, runs `kwall-cli preflight`), creates **`SHA256SUMS.txt`**, and publishes the GitHub Release with installation instructions.
+
+---
+
+## 5. Running Checks Locally
 
 ```bash
 # Format, Clippy, and tests for the root Rust workspace (via Makefile)
@@ -58,6 +66,9 @@ make check
 cargo fmt --all --manifest-path kwall-operator/Cargo.toml -- --check
 cargo clippy --manifest-path kwall-operator/Cargo.toml --workspace --all-targets -- -D warnings
 cargo test --manifest-path kwall-operator/Cargo.toml --workspace
+
+# RustSec dependency audit (reads .cargo/audit.toml)
+cargo audit --no-fetch
 
 # Production build for the Angular dashboard
 cd kwall-secobs && npm run build
