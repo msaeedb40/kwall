@@ -1,0 +1,61 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kwall-api-route
+  namespace: kwall-system
+spec:
+  parentRefs:
+    - name: kwall-gateway
+  hostnames:
+    - api.kwall.io
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+      backendRefs:
+        - name: kwall-api
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /auth
+      backendRefs:
+        - name: kwall-identity
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /xdr
+      backendRefs:
+        - name: kwall-xdr
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /soar
+      backendRefs:
+        - name: kwall-soar
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /observability
+      backendRefs:
+        - name: kwall-observability
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kwall-dashboard-route
+  namespace: kwall-system
+spec:
+  parentRefs:
+    - name: kwall-gateway
+  hostnames:
+    - app.kwall.io
+  rules:
+    - backendRefs:
+        - name: kwall-secobs
+          port: 8080

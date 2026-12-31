@@ -1,0 +1,40 @@
+global:
+  namespace: kwall-system
+  image:
+    registry: ghcr.io/kwall
+    pullPolicy: IfNotPresent
+
+operator:
+  enabled: true
+  replicas: 2
+  leaderElection:
+    enabled: true
+
+controllers:
+  security: { enabled: true }
+  network: { enabled: true }
+  ebpf: { enabled: true }
+  observability: { enabled: true }
+  detection: { enabled: true }
+  xdr: { enabled: true }
+  soar: { enabled: true }
+  agent: { enabled: true }
+
+agent:
+  enabled: true
+  mode: daemonset
+  ebpf:
+    enabled: true
+    xdp: true
+    tc: true
+    kprobes: true
+    tracepoints: true
+    cgroup: true
+
+crds:
+  install: true
+
+monitoring:
+  enabled: true
+  serviceMonitor:
+    enabled: true

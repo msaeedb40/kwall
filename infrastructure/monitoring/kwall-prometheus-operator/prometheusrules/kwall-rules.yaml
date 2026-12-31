@@ -1,0 +1,25 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kwall-platform-rules
+  namespace: kwall-monitoring
+  labels:
+    release: kwall
+spec:
+  groups:
+    - name: kwall.availability
+      rules:
+        - alert: KwallApiDown
+          expr: kwall_api_up == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: kwall-api is unreachable
+        - alert: KwallHighNetworkDrops
+          expr: rate(kwall_network_drops_total[5m]) > 100
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Elevated eBPF network packet drop rate detected

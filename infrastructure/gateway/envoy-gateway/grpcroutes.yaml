@@ -1,0 +1,14 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GRPCRoute
+metadata:
+  name: kwall-internal-grpc
+  namespace: kwall-system
+spec:
+  parentRefs:
+    - name: kwall-gateway
+  hostnames:
+    - grpc.kwall.io
+  rules:
+    - backendRefs:
+        - name: kwall-server
+          port: 9091

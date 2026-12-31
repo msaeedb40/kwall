@@ -1,0 +1,13 @@
+[package]
+name = "kwall-soar-controller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+kwall-crds = { workspace = true }
+kwall-operator-core = { workspace = true }
+
+[lints]
+workspace = true

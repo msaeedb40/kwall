@@ -1,0 +1,8 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+  name: kwall-alertmanager
+  namespace: kwall-monitoring
+spec:
+  replicas: 1
+  retention: 120h

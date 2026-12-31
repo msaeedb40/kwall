@@ -1,78 +1,85 @@
 [workspace]
 resolver = "2"
-
 members = [
-    "crates/*",
-    "agents/*",
-    "services/*",
-    "api/*",
-    "integrations/kubernetes/operator",
-    "cli",
-    "benchmarks",
+    "crates/kwall-common",
+    "crates/kwall-core",
+    "crates/kwall-config",
+    "crates/kwall-ebpf-events",
+    "crates/kwall-ebpf-maps",
+    "crates/kwall-ebpf-verifier",
+    "crates/kwall-ebpf-loader",
+    "crates/kwall-pipeline",
+    "crates/kwall-storage",
+    "crates/kwall-network",
+    "crates/kwall-flow",
+    "crates/kwall-firewall",
+    "crates/kwall-dns",
+    "crates/kwall-ids",
+    "crates/kwall-ips",
+    "crates/kwall-kernel",
+    "crates/kwall-process",
+    "crates/kwall-filesystem",
+    "crates/kwall-identity",
+    "crates/kwall-container",
+    "crates/kwall-kubernetes",
+    "crates/kwall-runtime",
+    "crates/kwall-observability",
+    "crates/kwall-analytics",
+    "crates/kwall-behavior",
+    "crates/kwall-threat-intel",
+    "crates/kwall-threat",
+    "crates/kwall-correlation",
+    "crates/kwall-xdr",
+    "crates/kwall-soar",
+    "crates/kwall-agent",
+    "crates/kwall-server",
+    "crates/kwall-cli",
+    "crates/kwall-api",
 ]
+exclude = ["crates/kwall-ebpf"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-authors = ["KWALL Contributors"]
-repository = "https://github.com/msaeedb40/kwall.git"
+rust-version = "1.82"
 
 [workspace.dependencies]
-# CLI
-clap = { version = "4.5", features = ["derive"] }
-
-# Error handling & logging
-anyhow = "1.0"
-thiserror = "2.0"
-libc = "0.2"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["json", "env-filter", "fmt"] }
-
-# Async runtime
-tokio = { version = "1.41", features = ["full"] }
-futures = "0.3"
-
-# Serialization & Config
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-serde_yaml = "0.9"
-toml = "0.8"
-
-# eBPF
-aya = "0.16.0"
-
-# Kubernetes
-kube = { version = "4.2.0", default-features = false, features = ["client", "runtime", "derive"] }
-k8s-openapi = { version = "0.28.0", default-features = false, features = ["v1_32"] }
-schemars = { version = "1.2", features = ["derive"] }
-
 # Internal crates
-kwall-core = { path = "crates/kwall-core" }
 kwall-common = { path = "crates/kwall-common" }
 kwall-config = { path = "crates/kwall-config" }
-kwall-ebpf-common = { path = "crates/kwall-ebpf-common" }
-kwall-ebpf-loader = { path = "crates/kwall-ebpf-loader" }
-kwall-event-router = { path = "crates/kwall-event-router" }
-kwall-kubernetes = { path = "crates/kwall-kubernetes" }
-kwall-workload = { path = "crates/kwall-workload" }
+kwall-core = { path = "crates/kwall-core" }
+kwall-ebpf-verifier = { path = "crates/kwall-ebpf-verifier" }
+kwall-network = { path = "crates/kwall-network" }
+kwall-pipeline = { path = "crates/kwall-pipeline" }
+kwall-process = { path = "crates/kwall-process" }
+kwall-filesystem = { path = "crates/kwall-filesystem" }
 kwall-identity = { path = "crates/kwall-identity" }
-kwall-event-enricher = { path = "crates/kwall-event-enricher" }
-kwall-policy = { path = "crates/kwall-policy" }
-kwall-enforcement = { path = "crates/kwall-enforcement" }
-kwall-detection = { path = "services/detection-engine" }
-kwall-telemetry = { path = "crates/kwall-telemetry" }
-kwall-api = { path = "crates/kwall-api" }
 kwall-storage = { path = "crates/kwall-storage" }
-kwall-l7 = { path = "crates/kwall-l7" }
-kwall-sbom = { path = "crates/kwall-sbom" }
-kwall-forensics = { path = "crates/kwall-forensics" }
-kwall-tracing = { path = "crates/kwall-tracing" }
 kwall-threat-intel = { path = "crates/kwall-threat-intel" }
-kwall-selfprotect = { path = "crates/kwall-selfprotect" }
-kwall-federation = { path = "crates/kwall-federation" }
-kwall-cri = { path = "crates/kwall-cri" }
-kwall-risk = { path = "services/risk-engine" }
-kwall-event-processing = { path = "services/event-processing" }
-kwall-application-security = { path = "services/application-security" }
-kwall-graphql = { path = "api/graphql" }
+
+# Serialization & formats
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+serde_yaml_ng = "0.10.0"
+toml = "0.8.23"
+
+# Error handling & HTTP
+axum = { version = "0.8.9", features = ["ws", "json"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Encourage explicit fixed-width integers over architecture-dependent sizes.
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"

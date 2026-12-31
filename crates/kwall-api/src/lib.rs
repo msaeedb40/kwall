@@ -1,20 +1,40 @@
-//! KWALL Control Plane API.
+//! kWALL Rust/Axum REST & WebSocket API gateway layer.
 //!
-//! Provides authenticated REST & gRPC endpoints for cluster status inspection,
-//! policy validation, event streaming, enterprise RBAC, cryptographic audit logging,
-//! and automated regulatory compliance reporting.
+//! Uses RBAC-only authorization (no ABAC) and explicit fixed-width integers.
 
-pub mod audit;
 pub mod auth;
-pub mod compliance;
-pub mod server;
+pub mod dto;
+pub mod handlers;
+pub mod middleware;
+pub mod openapi;
+pub mod routes;
+pub mod websocket;
 
-pub use audit::{AuditError, AuditLog, AuditRecord, AuditStatus, AUDIT_GENESIS_HASH};
-pub use auth::{
-    verify_bearer_token, AuthError, OidcClaims, OidcConfig, OidcValidator, RbacPolicy, RbacRole,
-    SecAction, SecResource,
-};
-pub use compliance::{
-    ComplianceEngine, ComplianceFramework, ComplianceReport, ControlEvaluation, ControlStatus,
-};
-pub use server::{start_api_server, ApiServerState, ClusterStatusReport, ValidatePolicyResponse};
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kwall_common::{Permission, Role};
+
+    #[test]
+    fn exposes_all_16_rest_and_9_ws_endpoints() {
+        assert_eq!(openapi::REST_ENDPOINTS.len(), 16);
+        assert_eq!(websocket::WS_ENDPOINTS.len(), 9);
+    }
+
+    #[test]
+    fn rbac_guard_checks_permissions() {
+        assert!(auth::check_permission(
+            Role::Viewer,
+            Permission::ReadTelemetry
+        ));
+        assert!(!auth::check_permission(
+            Role::Viewer,
+            Permission::ExecuteResponse
+        ));
+    }
+
+    #[test]
+    fn router_constructs_cleanly() {
+        let _router = routes::build_router();
+    }
+}

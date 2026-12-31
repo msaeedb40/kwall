@@ -3,19 +3,14 @@ name = "kwall-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-authors.workspace = true
-repository.workspace = true
+rust-version.workspace = true
 
 [dependencies]
-kwall-core.workspace = true
-kwall-common.workspace = true
-kwall-config.workspace = true
-kwall-policy.workspace = true
-kwall-detection.workspace = true
-tokio.workspace = true
-tracing.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-serde_yaml.workspace = true
-thiserror.workspace = true
-kwall-l7.workspace = true
+axum = { workspace = true }
+kwall-common = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[lints]
+workspace = true

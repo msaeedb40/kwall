@@ -1,0 +1,16 @@
+apiVersion: gateway.networking.k8s.io/v1alpha3
+kind: BackendTLSPolicy
+metadata:
+  name: kwall-api-backend-tls
+  namespace: kwall-system
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: kwall-api
+  validation:
+    hostname: kwall-api.kwall-system.svc.cluster.local
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: kwall-internal-ca

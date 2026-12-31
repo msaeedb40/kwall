@@ -1,0 +1,31 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: kwall-letsencrypt-prod
+spec:
+  acme:
+    email: security@kwall.io
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: kwall-acme-account-key
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: kwall-gateway
+                namespace: kwall-system
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kwall-tls-cert
+  namespace: kwall-system
+spec:
+  secretName: kwall-tls-cert
+  issuerRef:
+    name: kwall-letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - app.kwall.io
+    - api.kwall.io
+    - grpc.kwall.io

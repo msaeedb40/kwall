@@ -1,52 +1,68 @@
-//! # kwall-kubernetes
+//! Optional Kubernetes workload metadata enrichment.
 //!
-//! Kubernetes API watchers, in-memory workload caches, and metadata indexers.
+//! Gracefully disabled on standalone Linux hosts (keeps core engine K8s-independent).
 
-pub mod cache;
-pub mod watcher;
+use kwall_core::KubernetesContext;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
-pub use cache::{KubernetesCache, PodMetadata};
-pub use watcher::{extract_pod_metadata, update_cache_from_pod};
+/// Maps container IDs to Kubernetes Pod/Namespace context when running in-cluster.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct WorkloadDirectory {
+    enabled: bool,
+    by_container: BTreeMap<String, KubernetesContext>,
+}
+
+impl WorkloadDirectory {
+    pub fn standalone() -> Self {
+        Self {
+            enabled: false,
+            by_container: BTreeMap::new(),
+        }
+    }
+
+    pub fn in_cluster() -> Self {
+        Self {
+            enabled: true,
+            by_container: BTreeMap::new(),
+        }
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub fn register(&mut self, container_id: String, ctx: KubernetesContext) {
+        if self.enabled {
+            self.by_container.insert(container_id, ctx);
+        }
+    }
+
+    pub fn lookup(&self, container_id: &str) -> Option<&KubernetesContext> {
+        if !self.enabled {
+            return None;
+        }
+        self.by_container.get(container_id)
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kwall_core::types::{ContainerId, PodUid};
-    use std::collections::HashMap;
 
     #[test]
-    fn test_cache_insertion_and_lookup() {
-        let cache = KubernetesCache::new();
-
-        let meta = PodMetadata {
-            pod_uid: PodUid::new("uid-1234"),
-            pod_name: "frontend-abc".to_string(),
-            namespace: "prod".to_string(),
-            node_name: "worker-node-1".to_string(),
-            service_account: "frontend-sa".to_string(),
-            pod_ip: Some("10.244.1.5".to_string()),
-            host_ip: Some("192.168.1.100".to_string()),
-            labels: HashMap::new(),
-            workload_owner: Some("Deployment/frontend".to_string()),
-            container_ids: vec![ContainerId::new("cid-999")],
-        };
-
-        cache.insert_pod(meta);
-        assert_eq!(cache.len(), 1);
-
-        // Lookup by IP
-        let by_ip = cache.get_by_ip("10.244.1.5");
-        assert!(by_ip.is_some());
-        assert_eq!(by_ip.unwrap().pod_name, "frontend-abc");
-
-        // Lookup by Container ID
-        let by_cid = cache.get_by_container_id(&ContainerId::new("cid-999"));
-        assert!(by_cid.is_some());
-        assert_eq!(by_cid.unwrap().namespace, "prod");
-
-        // Removal
-        cache.remove_pod(&PodUid::new("uid-1234"));
-        assert_eq!(cache.len(), 0);
-        assert!(cache.get_by_ip("10.244.1.5").is_none());
+    fn standalone_mode_ignores_k8s_lookups() {
+        let mut dir = WorkloadDirectory::standalone();
+        dir.register(
+            "ctr-1".to_owned(),
+            KubernetesContext {
+                namespace: "default".to_owned(),
+                pod_name: "web-0".to_owned(),
+                service_account: None,
+                node_name: None,
+            },
+        );
+        assert!(!dir.is_enabled());
+        assert!(dir.lookup("ctr-1").is_none());
     }
 }

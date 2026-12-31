@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kwall-crds",
+    "crates/kwall-operator-core",
+    "crates/kwall-security-controller",
+    "crates/kwall-network-controller",
+    "crates/kwall-ebpf-controller",
+    "crates/kwall-observability-controller",
+    "crates/kwall-detection-controller",
+    "crates/kwall-xdr-controller",
+    "crates/kwall-soar-controller",
+    "crates/kwall-agent-controller",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.82"
+
+[workspace.dependencies]
+kwall-crds = { path = "crates/kwall-crds" }
+kwall-operator-core = { path = "crates/kwall-operator-core" }
+serde = { version = "1.0.230", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

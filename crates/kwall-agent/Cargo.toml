@@ -1,0 +1,15 @@
+[package]
+name = "kwall-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+kwall-config = { workspace = true }
+kwall-ebpf-verifier = { workspace = true }
+kwall-pipeline = { workspace = true }
+serde = { workspace = true }
+
+[lints]
+workspace = true

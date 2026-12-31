@@ -1,0 +1,13 @@
+[package]
+name = "kwall-dns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+kwall-core = { workspace = true }
+serde = { workspace = true }
+
+[lints]
+workspace = true

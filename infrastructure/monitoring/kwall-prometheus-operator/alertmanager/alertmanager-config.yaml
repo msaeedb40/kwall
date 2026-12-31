@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: kwall-xdr-routing
+  namespace: kwall-monitoring
+  labels:
+    release: kwall
+spec:
+  route:
+    receiver: kwall-xdr-webhook
+    groupWait: 10s
+    groupInterval: 1m
+    repeatInterval: 4h
+  receivers:
+    - name: kwall-xdr-webhook
+      webhookConfigs:
+        - url: http://kwall-xdr.kwall-system.svc.cluster.local:8080/xdr/alerts
+          sendResolved: true

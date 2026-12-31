@@ -1,21 +1,12 @@
-# Multi-stage Dockerfile for kwall-api & GraphQL Gateway
-FROM rust:1.80-bullseye AS builder
-
-WORKDIR /usr/src/kwall
-COPY . .
-
-# Build release binary for kwall-api
+FROM rust:1.82-bookworm AS builder
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
 RUN cargo build --release -p kwall-api
 
 FROM debian:bookworm-slim
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    libssl3 \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=builder /usr/src/kwall/target/release/kwall-api /usr/local/bin/kwall-api
-
-EXPOSE 8080 50051
-
+RUN useradd --system --create-home --uid 65532 kwall
+COPY --from=builder /src/target/release/kwall-api /usr/local/bin/kwall-api
+USER 65532
+EXPOSE 8080 9090
 ENTRYPOINT ["/usr/local/bin/kwall-api"]

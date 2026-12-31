@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kwall-agent
+  namespace: kwall-system
+spec:
+  selector:
+    matchLabels:
+      app: kwall-agent
+  template:
+    metadata:
+      labels:
+        app: kwall-agent
+    spec:
+      hostNetwork: true
+      containers:
+        - name: agent
+          image: ghcr.io/kwall/kwall-agent:0.1.0
+          securityContext:
+            capabilities:
+              add: [BPF, NET_ADMIN, PERFMON, SYS_RESOURCE]

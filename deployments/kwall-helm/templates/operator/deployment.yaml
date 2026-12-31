@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kwall-operator
+  namespace: kwall-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: kwall-operator
+  template:
+    metadata:
+      labels:
+        app: kwall-operator
+    spec:
+      serviceAccountName: kwall-operator
+      containers:
+        - name: operator
+          image: ghcr.io/kwall/kwall-operator:0.1.0
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false

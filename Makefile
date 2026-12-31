@@ -1,27 +1,15 @@
-.PHONY: all build build-ebpf check test clippy fmt clean
-
-all: check test
-
-build:
-	cargo build --workspace
-
-build-ebpf:
-	cargo +nightly build --manifest-path ebpf/Cargo.toml --target bpfel-unknown-none -Z build-std=core --release
-
-check:
-	cargo check --workspace
-
-test:
-	cargo test --workspace
-
-clippy:
-	cargo clippy --workspace --all-targets -- -D warnings
+.PHONY: fmt fmt-check clippy test check
 
 fmt:
-	cargo fmt --all --check
-
-fmt-fix:
 	cargo fmt --all
 
-clean:
-	cargo clean
+fmt-check:
+	cargo fmt --all -- --check
+
+clippy:
+	cargo clippy --workspace --all-targets --offline -- -D warnings
+
+test:
+	cargo test --workspace --offline
+
+check: fmt-check clippy test

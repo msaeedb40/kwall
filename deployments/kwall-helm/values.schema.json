@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kWALL Helm Values",
+  "type": "object",
+  "required": ["global", "operator", "agent", "crds", "monitoring"],
+  "properties": {
+    "global": {
+      "type": "object",
+      "required": ["namespace", "image"],
+      "properties": {
+        "namespace": { "type": "string", "minLength": 1 }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicas": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["daemonset"] }
+      }
+    }
+  }
+}

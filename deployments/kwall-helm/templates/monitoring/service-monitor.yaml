@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kwall-operator-monitor
+  namespace: kwall-monitoring
+  labels:
+    release: kwall
+spec:
+  namespaceSelector:
+    matchNames:
+      - kwall-system
+  selector:
+    matchLabels:
+      app: kwall-operator
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s

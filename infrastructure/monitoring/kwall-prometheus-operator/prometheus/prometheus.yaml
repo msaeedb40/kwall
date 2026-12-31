@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: kwall-prometheus
+  namespace: kwall-monitoring
+spec:
+  replicas: 1
+  serviceMonitorSelector:
+    matchLabels:
+      release: kwall
+  ruleSelector:
+    matchLabels:
+      release: kwall
+  retention: 15d

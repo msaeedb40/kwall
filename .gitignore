@@ -1,4 +1,9 @@
-target/
+/target
+**/target
 **/*.rs.bk
-*.swp
 .DS_Store
+*.log
+*.swp
+kwall-secobs/node_modules
+kwall-secobs/dist
+kwall-secobs/.angular

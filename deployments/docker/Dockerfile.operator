@@ -1,14 +1,11 @@
-# Multi-stage Dockerfile for kwall-operator
-FROM rust:1.80-bullseye AS builder
+FROM rust:1.82-bookworm AS builder
+WORKDIR /src
+COPY kwall-operator/Cargo.toml ./
+COPY kwall-operator/crates ./crates
+RUN cargo build --release --workspace
 
-WORKDIR /usr/src/kwall
-COPY . .
-
-# Build release binary for operator
-RUN cargo build --release --bin kwall-operator
-
-FROM gcr.io/distroless/cc-debian12
-
-COPY --from=builder /usr/src/kwall/target/release/kwall-operator /usr/local/bin/kwall-operator
-
+FROM debian:bookworm-slim
+RUN useradd --system --create-home --uid 65532 kwall
+COPY --from=builder /src/target/release/kwall-operator /usr/local/bin/kwall-operator
+USER 65532
 ENTRYPOINT ["/usr/local/bin/kwall-operator"]

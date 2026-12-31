@@ -1,20 +1,12 @@
-# Multi-stage Dockerfile for kwall-agent
-FROM rust:1.80-bullseye AS builder
-
-WORKDIR /usr/src/kwall
-COPY . .
-
-# Build release binary for agent
-RUN cargo build --release --bin kwall-agent
+FROM rust:1.82-bookworm AS builder
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN cargo build --release -p kwall-agent
 
 FROM debian:bookworm-slim
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    libelf1 \
-    zlib1g \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=builder /usr/src/kwall/target/release/kwall-agent /usr/local/bin/kwall-agent
-
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /src/target/release/kwall-agent /usr/local/bin/kwall-agent
+# Required Linux capabilities should be granted via Kubernetes securityContext:
+# CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON, CAP_SYS_RESOURCE
 ENTRYPOINT ["/usr/local/bin/kwall-agent"]
