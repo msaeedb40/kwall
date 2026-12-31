@@ -40,3 +40,15 @@ export interface TopologyEdge {
   readonly bytes: number;
   readonly blocked: boolean;
 }
+
+export interface BarDatum {
+  readonly label: string;
+  readonly value: number;
+  readonly color?: string;
+}
+
+export interface HeatmapCell {
+  readonly row: string;
+  readonly col: string;
+  readonly value: number;
+}
