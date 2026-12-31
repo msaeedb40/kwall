@@ -2,24 +2,110 @@ name: kwall-ci
 
 on:
   push:
-    branches: [main]
+    branches: [works, securitycheck, main]
   pull_request:
-    branches: [main]
+    branches: [securitycheck, main]
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   rust-checks:
+    name: Rust Format, Clippy & Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Format check
+      - name: Format check (workspace)
         run: cargo fmt --all -- --check
-      - name: Clippy
+      - name: Clippy (workspace)
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Test
+      - name: Test (workspace)
         run: cargo test --workspace
+      - name: Format check (kwall-operator)
+        run: cargo fmt --all --manifest-path kwall-operator/Cargo.toml -- --check
+      - name: Clippy (kwall-operator)
+        run: cargo clippy --manifest-path kwall-operator/Cargo.toml --workspace --all-targets -- -D warnings
+      - name: Test (kwall-operator)
+        run: cargo test --manifest-path kwall-operator/Cargo.toml --workspace
+
+  ebpf-checks:
+    name: eBPF Preflight & ABI Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test eBPF ABI, maps, verifier & loader
+        run: cargo test -p kwall-ebpf-events -p kwall-ebpf-maps -p kwall-ebpf-verifier -p kwall-ebpf-loader
+      - name: Check host kernel BTF report (non-blocking info)
+        run: cargo run -p kwall-cli -- preflight
+
+  sast:
+    name: SAST (Rust & TypeScript Strictness)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Verify no unsafe code in root workspace crates
+        run: cargo clippy --workspace --all-targets -- -D warnings -F unsafe-code
+      - name: Verify zero explicit any in kwall-secobs
+        run: |
+          if grep -rnE '\bany\b' kwall-secobs/src/; then
+            echo "::error::Found disallowed 'any' in kwall-secobs/src/"
+            exit 1
+          fi
+      - name: Verify no localStorage usage in kwall-secobs
+        run: |
+          if grep -rn 'localStorage' kwall-secobs/src/; then
+            echo "::error::Found disallowed 'localStorage' in kwall-secobs/src/"
+            exit 1
+          fi
+
+  sca:
+    name: SCA (Dependency Vulnerability Audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit kwall-secobs npm dependencies
+        working-directory: kwall-secobs
+        run: npm audit --audit-level=high
+
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    name: Build (Rust & Angular SecObs)
+    runs-on: ubuntu-latest
+    needs: [rust-checks, ebpf-checks]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Rust workspace binaries
+        run: cargo build --workspace
+      - name: Install & build kwall-secobs (production)
+        working-directory: kwall-secobs
+        run: npm ci && npm run build

@@ -1,0 +1,36 @@
+name: kwall-branch-policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - securitycheck
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  enforce-pr-source-branch:
+    name: Enforce Permitted PR Source Branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate source -> target branch transition
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          echo "Evaluating PR: ${HEAD_REF} -> ${BASE_REF}"
+
+          if [ "${BASE_REF}" = "securitycheck" ] && [ "${HEAD_REF}" = "works" ]; then
+            echo "ALLOWED: works -> securitycheck"
+            exit 0
+          fi
+
+          if [ "${BASE_REF}" = "main" ] && [ "${HEAD_REF}" = "securitycheck" ]; then
+            echo "ALLOWED: securitycheck -> main"
+            exit 0
+          fi
+
+          echo "::error::FORBIDDEN PR transition '${HEAD_REF} -> ${BASE_REF}'. Permitted transitions are only: 'works -> securitycheck' and 'securitycheck -> main'. Direct 'works -> main' PRs are never allowed."
+          exit 1
