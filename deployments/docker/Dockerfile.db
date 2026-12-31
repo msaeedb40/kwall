@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1.7
+
+# ---- Stage 1: Stage & order SQL initialization scripts ----
+FROM alpine:3.21 AS sql-assets
+WORKDIR /sql
+COPY kwall-db/*.sql ./
+
+# ---- Stage 2: PostgreSQL 17 Alpine Runtime ----
+FROM postgres:17-alpine AS runtime
+LABEL org.opencontainers.image.title="kwall-db" \
+      org.opencontainers.image.description="PostgreSQL operational state database for kWALL"
+
+ENV POSTGRES_DB=kwall \
+    POSTGRES_USER=kwall \
+    PGDATA=/var/lib/postgresql/data/pgdata
+
+# Scripts in /docker-entrypoint-initdb.d/ execute in lexical order on first boot.
+COPY --from=sql-assets --chown=postgres:postgres /sql/*.sql /docker-entrypoint-initdb.d/
+
+USER postgres
+EXPOSE 5432
+VOLUME ["/var/lib/postgresql/data"]
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" || exit 1

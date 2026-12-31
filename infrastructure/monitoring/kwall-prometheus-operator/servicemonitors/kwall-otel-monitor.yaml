@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kwall-otel-monitor
+  namespace: kwall-monitoring
+  labels:
+    release: kwall
+spec:
+  namespaceSelector:
+    matchNames:
+      - kwall-monitoring
+  selector:
+    matchLabels:
+      app: kwall-otel
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
