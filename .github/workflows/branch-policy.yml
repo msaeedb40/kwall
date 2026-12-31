@@ -6,6 +6,18 @@ on:
     branches:
       - securitycheck
       - main
+  workflow_dispatch:
+    inputs:
+      head_ref:
+        description: "Source branch name"
+        required: true
+        default: "works"
+        type: string
+      base_ref:
+        description: "Target branch name"
+        required: true
+        default: "securitycheck"
+        type: string
 
 permissions:
   contents: read
@@ -22,9 +34,17 @@ jobs:
     steps:
       - name: Validate source -> target branch transition
         env:
+          EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
+          INPUT_HEAD_REF: ${{ inputs.head_ref }}
+          INPUT_BASE_REF: ${{ inputs.base_ref }}
         run: |
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            HEAD_REF="${INPUT_HEAD_REF}"
+            BASE_REF="${INPUT_BASE_REF}"
+          fi
+
           echo "Evaluating PR: ${HEAD_REF} -> ${BASE_REF}"
 
           if [ "${BASE_REF}" = "securitycheck" ] && [ "${HEAD_REF}" = "works" ]; then
