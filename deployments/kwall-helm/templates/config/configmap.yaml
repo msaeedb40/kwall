@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kwall-platform-config
+  namespace: {{ .Values.global.namespace }}
+data:
+  KWALL_SERVER_URL: "http://kwall-server.{{ .Values.global.namespace }}.svc.cluster.local:{{ .Values.server.grpcPort }}"
+  KWALL_API_URL: "http://kwall-api.{{ .Values.global.namespace }}.svc.cluster.local:{{ .Values.api.port }}"
+  KWALL_WS_URL: "ws://kwall-api.{{ .Values.global.namespace }}.svc.cluster.local:{{ .Values.api.port }}"
+  KWALL_SECOBS_URL: "http://kwall-secobs.{{ .Values.global.namespace }}.svc.cluster.local:{{ .Values.secobs.port }}"
+  KWALL_DB_HOST: "{{ .Values.database.host }}"
+  KWALL_DB_PORT: "{{ .Values.database.port }}"
+  KWALL_DB_NAME: "{{ .Values.database.name }}"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "{{ .Values.otel.endpoint }}"
+  KWALL_ALLOWED_ORIGINS: "{{ join "," .Values.api.allowedOrigins }}"

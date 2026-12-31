@@ -2,7 +2,40 @@ global:
   namespace: kwall-system
   image:
     registry: ghcr.io/kwall
+    tag: "0.1.0"
     pullPolicy: IfNotPresent
+
+server:
+  enabled: true
+  replicas: 2
+  grpcPort: 9091
+
+api:
+  enabled: true
+  replicas: 2
+  port: 8080
+  metricsPort: 9090
+  allowedOrigins:
+    - https://app.kwall.io
+    - http://localhost:4200
+
+secobs:
+  enabled: true
+  replicas: 2
+  port: 8080
+
+gateway:
+  enabled: true
+  gatewayName: kwall-gateway
+  host: app.kwall.io
+
+database:
+  host: kwall-db
+  port: 5432
+  name: kwall
+
+otel:
+  endpoint: http://kwall-otel.kwall-monitoring.svc.cluster.local:4318
 
 operator:
   enabled: true

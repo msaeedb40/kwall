@@ -1,0 +1,147 @@
+# Least-privilege NetworkPolicies complementing default-deny.yaml.
+# Permits only: Gateway -> secobs/api, api -> server/db/otel, Prometheus scrape, and DNS.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: kwall-system
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kwall-api
+  namespace: kwall-system
+spec:
+  podSelector:
+    matchLabels:
+      app: kwall-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kwall-secobs
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kwall-monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kwall-server
+      ports:
+        - protocol: TCP
+          port: 9091
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kwall-db
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kwall-monitoring
+          podSelector:
+            matchLabels:
+              app: kwall-otel
+      ports:
+        - protocol: TCP
+          port: 4318
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kwall-server
+  namespace: kwall-system
+spec:
+  podSelector:
+    matchLabels:
+      app: kwall-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kwall-api
+        - podSelector:
+            matchLabels:
+              app: kwall-agent
+        - podSelector:
+            matchLabels:
+              app: kwall-operator
+      ports:
+        - protocol: TCP
+          port: 9091
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kwall-secobs
+  namespace: kwall-system
+spec:
+  podSelector:
+    matchLabels:
+      app: kwall-secobs
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kwall-db
+  namespace: kwall-system
+spec:
+  podSelector:
+    matchLabels:
+      app: kwall-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kwall-api
+        - podSelector:
+            matchLabels:
+              app: kwall-server
+      ports:
+        - protocol: TCP
+          port: 5432

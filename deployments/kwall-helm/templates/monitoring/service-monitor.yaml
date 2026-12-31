@@ -1,3 +1,4 @@
+{{- if and .Values.monitoring.enabled .Values.monitoring.serviceMonitor.enabled }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -8,7 +9,7 @@ metadata:
 spec:
   namespaceSelector:
     matchNames:
-      - kwall-system
+      - {{ .Values.global.namespace }}
   selector:
     matchLabels:
       app: kwall-operator
@@ -16,3 +17,23 @@ spec:
     - port: metrics
       path: /metrics
       interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kwall-api-monitor
+  namespace: kwall-monitoring
+  labels:
+    release: kwall
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.global.namespace }}
+  selector:
+    matchLabels:
+      app: kwall-api
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+{{- end }}

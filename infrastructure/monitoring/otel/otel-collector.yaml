@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kwall-otel
+  namespace: kwall-monitoring
+  labels:
+    app: kwall-otel
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kwall-otel
+  template:
+    metadata:
+      labels:
+        app: kwall-otel
+    spec:
+      containers:
+        - name: otel-collector
+          image: ghcr.io/kwall/kwall-otel:0.1.0
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+            - name: metrics
+              containerPort: 8889
+            - name: health
+              containerPort: 13133
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kwall-otel
+  namespace: kwall-monitoring
+  labels:
+    app: kwall-otel
+spec:
+  selector:
+    app: kwall-otel
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: otlp-grpc
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+    - name: metrics
+      port: 8889
+      targetPort: metrics

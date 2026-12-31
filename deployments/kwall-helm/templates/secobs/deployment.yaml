@@ -1,0 +1,60 @@
+{{- if .Values.secobs.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kwall-secobs
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: kwall-secobs
+spec:
+  replicas: {{ .Values.secobs.replicas }}
+  selector:
+    matchLabels:
+      app: kwall-secobs
+  template:
+    metadata:
+      labels:
+        app: kwall-secobs
+    spec:
+      containers:
+        - name: secobs
+          image: "{{ .Values.global.image.registry }}/kwall-secobs:{{ .Values.global.image.tag }}"
+          imagePullPolicy: {{ .Values.global.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.secobs.port }}
+          envFrom:
+            - configMapRef:
+                name: kwall-platform-config
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kwall-secobs
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: kwall-secobs
+spec:
+  selector:
+    app: kwall-secobs
+  ports:
+    - name: http
+      port: {{ .Values.secobs.port }}
+      targetPort: http
+{{- end }}

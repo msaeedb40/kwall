@@ -1,0 +1,48 @@
+{{- if .Values.server.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kwall-server
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: kwall-server
+spec:
+  replicas: {{ .Values.server.replicas }}
+  selector:
+    matchLabels:
+      app: kwall-server
+  template:
+    metadata:
+      labels:
+        app: kwall-server
+    spec:
+      containers:
+        - name: server
+          image: "{{ .Values.global.image.registry }}/kwall-server:{{ .Values.global.image.tag }}"
+          imagePullPolicy: {{ .Values.global.image.pullPolicy }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.server.grpcPort }}
+          envFrom:
+            - configMapRef:
+                name: kwall-platform-config
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kwall-server
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: kwall-server
+spec:
+  selector:
+    app: kwall-server
+  ports:
+    - name: grpc
+      port: {{ .Values.server.grpcPort }}
+      targetPort: grpc
+{{- end }}
