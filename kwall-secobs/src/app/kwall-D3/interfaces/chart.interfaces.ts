@@ -52,3 +52,10 @@ export interface HeatmapCell {
   readonly col: string;
   readonly value: number;
 }
+
+/** Tail latency summary in microseconds (`p95` and `p99`, never raw averages). */
+export interface LatencyPercentiles {
+  readonly p95Us: number;
+  readonly p99Us: number;
+  readonly sampleCount: number;
+}

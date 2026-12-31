@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: kwall-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -16,11 +20,17 @@ jobs:
   rust-checks:
     name: Rust Format, Clippy & Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            kwall-operator -> target
       - name: Format check (workspace)
         run: cargo fmt --all -- --check
       - name: Clippy (workspace)
@@ -37,9 +47,11 @@ jobs:
   ebpf-checks:
     name: eBPF Preflight & ABI Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Test eBPF ABI, maps, verifier & loader
         run: cargo test -p kwall-ebpf-events -p kwall-ebpf-maps -p kwall-ebpf-verifier -p kwall-ebpf-loader
       - name: Check host kernel BTF report (non-blocking info)
@@ -48,11 +60,13 @@ jobs:
   sast:
     name: SAST (Rust & TypeScript Strictness)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      - uses: Swatinem/rust-cache@v2
       - name: Verify no unsafe code in root workspace crates
         run: cargo clippy --workspace --all-targets -- -D warnings -F unsafe-code
       - name: Verify zero explicit any in kwall-secobs
@@ -71,6 +85,7 @@ jobs:
   sca:
     name: SCA (Dependency Vulnerability Audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: rustsec/audit-check@v2
@@ -79,6 +94,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: kwall-secobs/package-lock.json
       - name: Audit kwall-secobs npm dependencies
         working-directory: kwall-secobs
         run: npm audit --audit-level=high
@@ -86,6 +103,7 @@ jobs:
   secret-scan:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,13 +115,17 @@ jobs:
   build:
     name: Build (Rust & Angular SecObs)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [rust-checks, ebpf-checks]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: kwall-secobs/package-lock.json
       - name: Build Rust workspace binaries
         run: cargo build --workspace
       - name: Install & build kwall-secobs (production)

@@ -1,0 +1,233 @@
+name: kwall-release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag version (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kwall-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  validate-version:
+    name: Validate Release Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Resolve & validate semver tag
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION}"
+          else
+            VERSION="${REF_NAME}"
+          fi
+          if ! [[ "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release version '${VERSION}'. Expected format vMAJOR.MINOR.PATCH (e.g. v1.0.0)."
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Release version validated: ${VERSION}"
+
+  build-rust:
+    name: Build Rust Release Binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [validate-version]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            kwall-operator -> target
+      - name: Build root workspace binaries (release)
+        run: cargo build --release -p kwall-agent -p kwall-server -p kwall-api -p kwall-cli
+      - name: Build kwall-operator (release)
+        run: cargo build --release --manifest-path kwall-operator/Cargo.toml --workspace
+      - name: Package Rust binaries
+        env:
+          VERSION: ${{ needs.validate-version.outputs.version }}
+        run: |
+          mkdir -p dist-release
+          tar -czf "dist-release/kwall-${VERSION}-linux-x86_64.tar.gz" \
+            -C target/release kwall-agent kwall-server kwall-api kwall-cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kwall-rust-release
+          path: dist-release/*.tar.gz
+          retention-days: 7
+
+  build-secobs:
+    name: Build kwall-secobs Dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [validate-version]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kwall-secobs/package-lock.json
+      - name: Install & build production bundle
+        working-directory: kwall-secobs
+        run: npm ci && npm run build
+      - name: Package dashboard bundle
+        env:
+          VERSION: ${{ needs.validate-version.outputs.version }}
+        run: |
+          mkdir -p dist-release
+          tar -czf "dist-release/kwall-secobs-${VERSION}.tar.gz" \
+            -C kwall-secobs/dist/kwall-secobs browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kwall-secobs-release
+          path: dist-release/*.tar.gz
+          retention-days: 7
+
+  github-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [validate-version, build-rust, build-secobs]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate install.sh & SHA-256 checksums
+        env:
+          VERSION: ${{ needs.validate-version.outputs.version }}
+        working-directory: release-assets
+        run: |
+          cat <<'EOF' > install.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          VERSION="${KWALL_VERSION:-__VERSION__}"
+          INSTALL_DIR="${KWALL_INSTALL_DIR:-/usr/local/bin}"
+          CONFIG_DIR="${KWALL_CONFIG_DIR:-/etc/kwall}"
+          ARCHIVE="kwall-${VERSION}-linux-x86_64.tar.gz"
+
+          if [ ! -f "${ARCHIVE}" ]; then
+            echo "error: ${ARCHIVE} not found in current directory" >&2
+            exit 1
+          fi
+
+          if [ -f "SHA256SUMS.txt" ]; then
+            echo "Verifying checksum..."
+            sha256sum --ignore-missing -c SHA256SUMS.txt
+          fi
+
+          echo "Installing kWALL binaries to ${INSTALL_DIR}..."
+          install -d "${INSTALL_DIR}"
+          tar -xzf "${ARCHIVE}" -C "${INSTALL_DIR}"
+          chmod 0755 \
+            "${INSTALL_DIR}/kwall-agent" \
+            "${INSTALL_DIR}/kwall-server" \
+            "${INSTALL_DIR}/kwall-api" \
+            "${INSTALL_DIR}/kwall-cli"
+
+          echo "Setting up default configuration in ${CONFIG_DIR}..."
+          install -d "${CONFIG_DIR}"
+          if [ ! -f "${CONFIG_DIR}/kwall.toml" ]; then
+            cat <<'TOML' > "${CONFIG_DIR}/kwall.toml"
+          node_name = "linux-node-01"
+
+          [enforcement]
+          mode = "audit"
+          automatic_blocking = false
+          fail_safe_kernel_enforcement = true
+
+          [pipeline]
+          ring_buffer_queue_capacity = 16384
+          batch_size = 256
+          prioritize_security_events = true
+
+          [api]
+          bind_address = "127.0.0.1"
+          port = 8080
+          request_timeout_ms = 10000
+          metrics_port = 9090
+
+          [rbac]
+          enabled = true
+          TOML
+          fi
+
+          echo "Validating configuration..."
+          "${INSTALL_DIR}/kwall-cli" validate-config "${CONFIG_DIR}/kwall.toml"
+
+          echo "Running kernel/BTF preflight check..."
+          "${INSTALL_DIR}/kwall-cli" preflight
+
+          echo "kWALL ${VERSION} installed successfully."
+          EOF
+          sed -i "s/__VERSION__/${VERSION}/g" install.sh
+          chmod 0755 install.sh
+          sha256sum *.tar.gz install.sh > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.validate-version.outputs.version }}
+          name: kWALL ${{ needs.validate-version.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## Installation & Setup (${{ needs.validate-version.outputs.version }})
+
+            ### 1. Standalone Linux (Quick Install)
+            Download `kwall-${{ needs.validate-version.outputs.version }}-linux-x86_64.tar.gz`, `install.sh`, and `SHA256SUMS.txt`, then run:
+            ```bash
+            chmod +x install.sh
+            sudo ./install.sh
+            ```
+            This verifies checksums, installs `kwall-agent`, `kwall-server`, `kwall-api`, and `kwall-cli` to `/usr/local/bin`, writes safe default config to `/etc/kwall/kwall.toml` (`audit` mode, `automatic_blocking = false`, `rbac.enabled = true`), validates it, and runs `kwall-cli preflight`.
+
+            ### 2. Verify & Start Locally
+            ```bash
+            kwall-cli version
+            kwall-cli preflight
+            kwall-api # listens on http://127.0.0.1:8080
+            ```
+            *(To attach eBPF programs, `kwall-agent` requires `CAP_BPF`, `CAP_NET_ADMIN`, `CAP_PERFMON`, and `CAP_SYS_RESOURCE`.)*
+
+            ### 3. Dashboard (`kwall-secobs`)
+            ```bash
+            tar -xzf kwall-secobs-${{ needs.validate-version.outputs.version }}.tar.gz
+            # Serve ./browser/ behind Nginx with SPA fallback to /index.html
+            ```
+
+            ### 4. Kubernetes (Helm)
+            ```bash
+            helm upgrade --install kwall ./deployments/kwall-helm \
+              --namespace kwall-system \
+              --create-namespace
+            ```
+          files: |
+            release-assets/*.tar.gz
+            release-assets/install.sh
+            release-assets/SHA256SUMS.txt

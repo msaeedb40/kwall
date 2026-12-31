@@ -35,10 +35,13 @@ export type SortDirection = 'asc' | 'desc';
                   @if (col.sortable) {
                     <button
                       type="button"
-                      class="hover:text-kwall-text"
+                      class="inline-flex items-center gap-1 hover:text-kwall-text"
                       (click)="toggleSort(col.key)"
                     >
-                      {{ col.label }}
+                      <span>{{ col.label }}</span>
+                      @if (sortKey() === col.key) {
+                        <span aria-hidden="true">{{ sortDir() === 'asc' ? '↑' : '↓' }}</span>
+                      }
                     </button>
                   } @else {
                     {{ col.label }}
@@ -79,7 +82,7 @@ export class DataTableComponent<T extends object> {
     return [...list].sort((a, b) => {
       const av = String(a[key] ?? '');
       const bv = String(b[key] ?? '');
-      return av.localeCompare(bv) * factor;
+      return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' }) * factor;
     });
   });
 

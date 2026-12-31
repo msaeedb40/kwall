@@ -1,0 +1,75 @@
+name: kwall-helm
+
+on:
+  push:
+    branches: [works, securitycheck, main]
+    paths:
+      - "deployments/kwall-helm/**"
+      - "infrastructure/**"
+      - ".github/workflows/kwall-helm.yml"
+  pull_request:
+    branches: [works, securitycheck, main]
+    paths:
+      - "deployments/kwall-helm/**"
+      - "infrastructure/**"
+      - ".github/workflows/kwall-helm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kwall-helm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-template:
+    name: Helm Lint, Render & Validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint Helm chart (strict)
+        run: helm lint --strict ./deployments/kwall-helm
+      - name: Render Kubernetes manifests
+        run: |
+          mkdir -p dist-helm
+          helm template kwall ./deployments/kwall-helm \
+            --namespace kwall-system \
+            > dist-helm/kwall-rendered.yaml
+      - name: Validate rendered YAML & values schema files
+        run: |
+          python3 -c "
+          import json, pathlib, yaml
+          chart = pathlib.Path('deployments/kwall-helm')
+          json.loads((chart / 'values.schema.json').read_text())
+          yaml.safe_load((chart / 'Chart.yaml').read_text())
+          yaml.safe_load((chart / 'values.yaml').read_text())
+          docs = [d for d in yaml.safe_load_all(pathlib.Path('dist-helm/kwall-rendered.yaml').read_text()) if d]
+          print(f'validated {len(docs)} rendered Kubernetes manifests')
+          assert len(docs) > 0
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kwall-helm-rendered
+          path: dist-helm/kwall-rendered.yaml
+          retention-days: 7
+
+  package-chart:
+    name: Package Helm Chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [lint-and-template]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Package chart archive
+        run: |
+          mkdir -p dist-helm
+          helm package ./deployments/kwall-helm -d dist-helm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kwall-helm-package
+          path: dist-helm/*.tgz
+          retention-days: 14

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 export type SeverityLevel = 'trace' | 'info' | 'low' | 'medium' | 'high' | 'critical';
 
@@ -26,7 +26,7 @@ const SEVERITY_LABELS: Readonly<Record<SeverityLevel, { readonly icon: string; r
 export class SeverityBadgeComponent {
   readonly severity = input.required<SeverityLevel>();
 
-  protected meta(): { readonly icon: string; readonly text: string } {
-    return SEVERITY_LABELS[this.severity()];
-  }
+  protected readonly meta = computed<{ readonly icon: string; readonly text: string }>(
+    () => SEVERITY_LABELS[this.severity()]
+  );
 }

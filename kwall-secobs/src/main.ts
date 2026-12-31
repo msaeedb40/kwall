@@ -7,7 +7,7 @@ import { appConfig } from './app/app.config';
   selector: 'kwall-root',
   standalone: true,
   imports: [RouterOutlet],
-  template: `<main><h1>kWALL SecObs</h1><router-outlet /></main>`,
+  template: `<router-outlet />`,
 })
 export class AppComponent {}
 

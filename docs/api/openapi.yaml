@@ -1,36 +1,387 @@
 openapi: 3.1.0
 info:
   title: kWALL API
-  version: 0.1.0
-  description: Rust/Axum REST & WebSocket API for kWALL Security & Observability (RBAC-only).
+  version: 1.0.0
+  description: >
+    REST API contract for kwall-api (Rust/Axum). Mirrors crates/kwall-api/src/openapi/mod.rs
+    and RBAC-gated CRUD routes in crates/kwall-api/src/routes/mod.rs.
+    Authorization is strictly RBAC-only (viewer, analyst, operator, admin); no ABAC.
 servers:
-  - url: https://api.kwall.io
+  - url: http://127.0.0.1:8080
+    description: Local development server
+  - url: https://app.kwall.io
+    description: Production Envoy Gateway
+
 paths:
   /healthz:
     get:
-      summary: Service health check
+      summary: Service health probe
+      operationId: getHealthz
       responses:
         "200":
-          description: Healthy
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
   /metrics:
     get:
-      summary: Prometheus metrics endpoint
+      summary: Prometheus metrics scrape endpoint
+      operationId: getMetrics
       responses:
         "200":
-          description: Prometheus text exposition
-  /api/v1/dashboard: { get: { summary: Security overview } }
-  /api/v1/security: { get: { summary: Security posture } }
-  /api/v1/network: { get: { summary: Network observability } }
-  /api/v1/firewall: { get: { summary: Firewall rules & policies } }
-  /api/v1/threats: { get: { summary: Threat monitoring } }
-  /api/v1/runtime: { get: { summary: Runtime security } }
-  /api/v1/flows: { get: { summary: Network flow analytics } }
-  /api/v1/observability: { get: { summary: eBPF observability } }
-  /api/v1/metrics: { get: { summary: Metrics & performance } }
-  /api/v1/logs: { get: { summary: Centralized security logs } }
-  /api/v1/events: { get: { summary: Unified events stream } }
-  /api/v1/kubernetes: { get: { summary: Kubernetes workload security } }
-  /api/v1/xdr: { get: { summary: XDR correlation & investigation } }
-  /api/v1/incidents: { get: { summary: Incident management } }
-  /api/v1/threat-intel: { get: { summary: Threat intelligence IOCs } }
-  /api/v1/soar: { get: { summary: SOAR playbooks & automated response } }
+          description: Prometheus text exposition format
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "# TYPE kwall_api_up gauge\nkwall_api_up 1\n"
+
+  /api/v1/dashboard:
+    get:
+      summary: Dashboard module status
+      operationId: getDashboardModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/security:
+    get:
+      summary: Security module status
+      operationId: getSecurityModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/network:
+    get:
+      summary: Network module status
+      operationId: getNetworkModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/firewall:
+    get:
+      summary: Firewall module status
+      operationId: getFirewallModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/threats:
+    get:
+      summary: Threats module status
+      operationId: getThreatsModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/runtime:
+    get:
+      summary: Runtime module status
+      operationId: getRuntimeModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/flows:
+    get:
+      summary: Flows module status
+      operationId: getFlowsModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/observability:
+    get:
+      summary: Observability module status
+      operationId: getObservabilityModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/metrics:
+    get:
+      summary: Metrics module status
+      operationId: getMetricsModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/logs:
+    get:
+      summary: Logs module status
+      operationId: getLogsModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/events:
+    get:
+      summary: Events module status
+      operationId: getEventsModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/kubernetes:
+    get:
+      summary: Kubernetes module status
+      operationId: getKubernetesModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/xdr:
+    get:
+      summary: XDR module status
+      operationId: getXdrModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/incidents:
+    get:
+      summary: Incidents module status
+      operationId: getIncidentsModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/threat-intel:
+    get:
+      summary: Threat intelligence module status
+      operationId: getThreatIntelModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/soar:
+    get:
+      summary: SOAR module status
+      operationId: getSoarModule
+      responses:
+        "200":
+          $ref: "#/components/responses/ModuleReady"
+
+  /api/v1/{module}/items:
+    parameters:
+      - $ref: "#/components/parameters/ModuleParam"
+    get:
+      summary: List items in a module
+      operationId: listModuleItems
+      responses:
+        "200":
+          description: List of module resource items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResourceItem"
+        "500":
+          description: Internal server error
+    post:
+      summary: Create an item in a module (requires manage_policies permission)
+      operationId: createModuleItem
+      parameters:
+        - $ref: "#/components/parameters/RoleHeader"
+        - $ref: "#/components/parameters/XsrfHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateResourceRequest"
+      responses:
+        "201":
+          description: Resource created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceItem"
+        "400":
+          description: Request body too large (> 64 KiB) or unreadable
+        "403":
+          description: Forbidden (role lacks manage_policies permission)
+        "422":
+          description: Invalid payload or empty name
+        "500":
+          description: Internal server error
+
+  /api/v1/{module}/items/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ModuleParam"
+      - $ref: "#/components/parameters/ItemIdParam"
+    get:
+      summary: Get a single item by ID
+      operationId: getModuleItem
+      responses:
+        "200":
+          description: Resource item found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceItem"
+        "404":
+          description: Item not found
+        "500":
+          description: Internal server error
+    put:
+      summary: Update an item by ID (requires manage_policies permission)
+      operationId: updateModuleItem
+      parameters:
+        - $ref: "#/components/parameters/RoleHeader"
+        - $ref: "#/components/parameters/XsrfHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateResourceRequest"
+      responses:
+        "200":
+          description: Resource updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceItem"
+        "400":
+          description: Request body too large (> 64 KiB) or unreadable
+        "403":
+          description: Forbidden (role lacks manage_policies permission)
+        "404":
+          description: Item not found
+        "422":
+          description: Invalid payload or empty name
+        "500":
+          description: Internal server error
+    delete:
+      summary: Delete an item by ID (requires manage_policies permission)
+      operationId: deleteModuleItem
+      parameters:
+        - $ref: "#/components/parameters/RoleHeader"
+        - $ref: "#/components/parameters/XsrfHeader"
+      responses:
+        "204":
+          description: Resource deleted
+        "403":
+          description: Forbidden (role lacks manage_policies permission)
+        "404":
+          description: Item not found
+        "500":
+          description: Internal server error
+
+components:
+  parameters:
+    ModuleParam:
+      name: module
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Target module name (e.g., firewall, security, soar)
+    ItemIdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Unique resource item identifier
+    RoleHeader:
+      name: X-Kwall-Role
+      in: header
+      required: false
+      schema:
+        type: string
+        enum: [viewer, analyst, operator, admin]
+        default: viewer
+      description: RBAC role header (defaults to least-privilege viewer)
+    XsrfHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: false
+      schema:
+        type: string
+      description: Anti-CSRF token header for credentialed browser requests
+
+  responses:
+    ModuleReady:
+      description: Module readiness response
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ModuleResponse"
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [service, healthy]
+      properties:
+        service:
+          type: string
+          example: kwall-api
+        healthy:
+          type: boolean
+          example: true
+
+    ModuleResponse:
+      type: object
+      required: [module, status, api_version]
+      properties:
+        module:
+          type: string
+          example: firewall
+        status:
+          type: string
+          example: ready
+        api_version:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 65535
+          example: 1
+
+    ResourceItem:
+      type: object
+      required: [id, module, name, enabled, version]
+      properties:
+        id:
+          type: string
+          example: firewall-1
+        module:
+          type: string
+          example: firewall
+        name:
+          type: string
+          example: block-temp-egress
+        enabled:
+          type: boolean
+          example: true
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 1
+
+    CreateResourceRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+          default: true
+
+    UpdateResourceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+          nullable: true

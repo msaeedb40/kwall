@@ -1,0 +1,95 @@
+name: kwall-test
+
+on:
+  push:
+    branches: [works, securitycheck, main]
+  pull_request:
+    branches: [works, securitycheck, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kwall-test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-unit-tests:
+    name: Rust Unit & Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            kwall-operator -> target
+      - name: Run root workspace tests
+        run: cargo test --workspace
+      - name: Run kwall-operator workspace tests
+        run: cargo test --manifest-path kwall-operator/Cargo.toml --workspace
+
+  ebpf-tests:
+    name: eBPF ABI, Verifier & CLI Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test eBPF crates
+        run: cargo test -p kwall-ebpf-events -p kwall-ebpf-maps -p kwall-ebpf-verifier -p kwall-ebpf-loader
+      - name: Verify kwall-cli preflight & version
+        run: |
+          cargo run -p kwall-cli -- version
+          cargo run -p kwall-cli -- preflight
+
+  secobs-checks:
+    name: kwall-secobs Strictness & Build Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kwall-secobs/package-lock.json
+      - name: Verify zero explicit any & zero localStorage
+        run: |
+          if grep -rnE '\bany\b' kwall-secobs/src/; then
+            echo "::error::Found disallowed 'any' in kwall-secobs/src/"
+            exit 1
+          fi
+          if grep -rn 'localStorage' kwall-secobs/src/; then
+            echo "::error::Found disallowed 'localStorage' in kwall-secobs/src/"
+            exit 1
+          fi
+      - name: Install & build kwall-secobs
+        working-directory: kwall-secobs
+        run: npm ci && npm run build
+
+  helm-and-yaml-tests:
+    name: Helm Lint & YAML Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint kwall Helm chart
+        run: helm lint ./deployments/kwall-helm
+      - name: Validate OpenAPI & workflow YAML
+        run: |
+          python3 -c "
+          import pathlib, yaml
+          files = list(pathlib.Path('.github/workflows').glob('*.yml')) + [pathlib.Path('docs/api/openapi.yaml')]
+          for f in sorted(files):
+              yaml.safe_load(f.read_text())
+              print('valid:', f)
+          "

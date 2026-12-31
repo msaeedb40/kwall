@@ -39,6 +39,13 @@ spec:
               port: health
             initialDelaySeconds: 10
             periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 640Mi
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
