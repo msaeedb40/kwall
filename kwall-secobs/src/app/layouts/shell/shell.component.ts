@@ -7,6 +7,7 @@ import { SessionStorageService } from '../../core/storage/session-storage.servic
   selector: 'kwall-shell',
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  styleUrl: '../../app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -14,25 +15,33 @@ import { SessionStorageService } from '../../core/storage/session-storage.servic
       <header role="banner" class="shell-header">
         <button
           type="button"
+          class="rounded border border-kwall-border px-2.5 py-1 text-xs font-medium text-kwall-text hover:border-kwall-accent"
           (click)="toggleSidebar()"
           [attr.aria-expanded]="!collapsed()"
           aria-controls="primary-nav"
           aria-label="Toggle navigation sidebar"
         >
-          Menu
+          {{ collapsed() ? 'Expand' : 'Menu' }}
         </button>
-        <span class="brand">kWALL SecObs</span>
+        <span class="text-sm font-bold tracking-wide text-kwall-text">
+          k<span class="text-kwall-accent">WALL</span> SecObs
+        </span>
+        <span class="ml-auto rounded-full border border-kwall-border px-2.5 py-0.5 text-[11px] text-kwall-muted">
+          eBPF Security &amp; Observability
+        </span>
       </header>
       <nav id="primary-nav" aria-label="Primary navigation" class="shell-nav">
-        <ul>
+        <ul class="space-y-1 list-none p-0 m-0">
           @for (item of modules; track item.path) {
             <li>
               <a
                 [routerLink]="['/' + item.path]"
-                routerLinkActive="active"
+                routerLinkActive="bg-kwall-bg text-kwall-accent border-kwall-accent"
+                class="block truncate rounded-md border border-transparent px-3 py-2 text-xs font-medium text-kwall-muted transition hover:bg-kwall-bg/60 hover:text-kwall-text"
                 [attr.aria-label]="item.title"
+                [attr.title]="collapsed() ? item.title : null"
               >
-                {{ item.title }}
+                {{ collapsed() ? item.title.slice(0, 2).toUpperCase() : item.title }}
               </a>
             </li>
           }

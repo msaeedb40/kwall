@@ -1,26 +1,72 @@
 @import "tailwindcss";
 
+/* 1. Theme, Background, Font, Text & Layout Tokens */
 @theme {
+  /* Theme & Background */
   --color-kwall-bg: #0b1120;
   --color-kwall-surface: #111827;
+  --color-kwall-surface-elevated: #172033;
   --color-kwall-border: #1f2937;
-  --color-kwall-text: #f3f4f6;
-  --color-kwall-muted: #9ca3af;
+  --color-kwall-border-strong: #334155;
   --color-kwall-accent: #38bdf8;
+  --color-kwall-accent-hover: #7dd3fc;
+
+  /* Text */
+  --color-kwall-text: #f3f4f6;
+  --color-kwall-text-secondary: #d1d5db;
+  --color-kwall-muted: #9ca3af;
+
+  /* Severity Palette (colorblind-safe, paired with icon + text) */
   --color-kwall-trace: #6b7280;
   --color-kwall-info: #0284c7;
   --color-kwall-low: #0d9488;
   --color-kwall-medium: #d97706;
   --color-kwall-high: #ea580c;
   --color-kwall-critical: #b91c1c;
+
+  /* Font */
+  --font-kwall-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-kwall-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Layout */
+  --radius-kwall-sm: 0.375rem;
+  --radius-kwall-md: 0.5rem;
+  --radius-kwall-lg: 0.75rem;
+  --spacing-kwall-gutter: 1.5rem;
 }
 
+/* 2. Base Background, Font, Text & Content Rules */
 @layer base {
   html,
   body {
     background-color: var(--color-kwall-bg);
     color: var(--color-kwall-text);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-kwall-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-kwall-text);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  p {
+    color: var(--color-kwall-text-secondary);
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-kwall-mono);
+  }
+
+  .tabular-metrics {
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
@@ -37,11 +83,203 @@
     background-color: var(--color-kwall-accent);
     color: #0b1120;
     font-weight: 600;
+    border-radius: var(--radius-kwall-sm);
   }
 
   .skip-link:focus {
     left: 0.5rem;
     top: 0.5rem;
+  }
+}
+
+/* 3. Reusable Component, Layout, Form & Content Classes */
+@layer components {
+  /* Layout & Content */
+  .kwall-container {
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
+  }
+
+  .kwall-card {
+    background-color: var(--color-kwall-surface);
+    border: 1px solid var(--color-kwall-border);
+    border-radius: var(--radius-kwall-md);
+    padding: 1rem;
+  }
+
+  .kwall-panel {
+    background-color: var(--color-kwall-surface-elevated);
+    border: 1px solid var(--color-kwall-border-strong);
+    border-radius: var(--radius-kwall-lg);
+    padding: 1.25rem;
+  }
+
+  .kwall-divider {
+    border: 0;
+    border-top: 1px solid var(--color-kwall-border);
+    margin-block: 1rem;
+  }
+
+  .kwall-code {
+    background-color: var(--color-kwall-bg);
+    border: 1px solid var(--color-kwall-border);
+    border-radius: var(--radius-kwall-sm);
+    padding: 0.15rem 0.4rem;
+    font-size: 0.75rem;
+    color: var(--color-kwall-accent-hover);
+  }
+
+  .kwall-prose {
+    max-width: 68ch;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--color-kwall-text-secondary);
+  }
+
+  /* Forms */
+  .kwall-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-kwall-muted);
+  }
+
+  .kwall-input,
+  .kwall-select,
+  .kwall-textarea {
+    width: 100%;
+    background-color: var(--color-kwall-bg);
+    color: var(--color-kwall-text);
+    border: 1px solid var(--color-kwall-border-strong);
+    border-radius: var(--radius-kwall-sm);
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    transition: border-color 120ms ease;
+  }
+
+  .kwall-input::placeholder,
+  .kwall-textarea::placeholder {
+    color: var(--color-kwall-muted);
+  }
+
+  .kwall-input:hover,
+  .kwall-select:hover,
+  .kwall-textarea:hover {
+    border-color: var(--color-kwall-accent);
+  }
+
+  .kwall-input:disabled,
+  .kwall-select:disabled,
+  .kwall-textarea:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .kwall-input-error {
+    border-color: var(--color-kwall-critical);
+  }
+
+  .kwall-field-error {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: #fca5a5;
+  }
+
+  /* Buttons */
+  .kwall-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: var(--radius-kwall-sm);
+    border: 1px solid var(--color-kwall-border-strong);
+    background-color: var(--color-kwall-surface-elevated);
+    color: var(--color-kwall-text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .kwall-btn:hover:not(:disabled) {
+    border-color: var(--color-kwall-accent);
+  }
+
+  .kwall-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .kwall-btn-primary {
+    background-color: var(--color-kwall-accent);
+    border-color: var(--color-kwall-accent);
+    color: #0b1120;
+  }
+
+  .kwall-btn-primary:hover:not(:disabled) {
+    background-color: var(--color-kwall-accent-hover);
+    border-color: var(--color-kwall-accent-hover);
+  }
+
+  .kwall-btn-danger {
+    background-color: color-mix(in srgb, var(--color-kwall-critical) 20%, transparent);
+    border-color: var(--color-kwall-critical);
+    color: #fca5a5;
+  }
+
+  /* Severity Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+
+  .badge-trace {
+    color: #d1d5db;
+    border-color: var(--color-kwall-trace);
+    background-color: color-mix(in srgb, var(--color-kwall-trace) 18%, transparent);
+  }
+
+  .badge-info {
+    color: #7dd3fc;
+    border-color: var(--color-kwall-info);
+    background-color: color-mix(in srgb, var(--color-kwall-info) 18%, transparent);
+  }
+
+  .badge-low {
+    color: #5eead4;
+    border-color: var(--color-kwall-low);
+    background-color: color-mix(in srgb, var(--color-kwall-low) 18%, transparent);
+  }
+
+  .badge-medium {
+    color: #fcd34d;
+    border-color: var(--color-kwall-medium);
+    background-color: color-mix(in srgb, var(--color-kwall-medium) 18%, transparent);
+  }
+
+  .badge-high {
+    color: #fdba74;
+    border-color: var(--color-kwall-high);
+    background-color: color-mix(in srgb, var(--color-kwall-high) 18%, transparent);
+  }
+
+  .badge-critical {
+    color: #fca5a5;
+    border-color: var(--color-kwall-critical);
+    background-color: color-mix(in srgb, var(--color-kwall-critical) 22%, transparent);
   }
 }
 
