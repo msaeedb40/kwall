@@ -1,0 +1,9 @@
+# Cargo Audit Configuration for kWALL
+# Documentation: https://docs.rs/cargo-audit/latest/cargo_audit/config/
+
+[advisories]
+# RUSTSEC-2024-0449: unsafe-libyaml unmaintained warning (transitive via serde_yaml_ng)
+ignore = [
+    "RUSTSEC-2024-0449",
+]
+informational_warnings = ["unmaintained"]
