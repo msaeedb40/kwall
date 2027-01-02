@@ -6,7 +6,7 @@ High-volume time-series metrics and raw logs are intentionally kept **out** of P
 
 ---
 
-## 1. Initialization Scripts (`001`–`012`)
+## 1. Initialization Scripts (`001`–`014`)
 
 When the `kwall-db` container starts for the first time, `deployments/docker/Dockerfile.db` copies all SQL files from `kwall-db/` into `/docker-entrypoint-initdb.d/`, so PostgreSQL runs them in order:
 
@@ -24,6 +24,8 @@ When the `kwall-db` container starts for the first time, `deployments/docker/Doc
 | `010_seed_alerts_and_incidents.sql` | Seeds sample security alerts, correlated XDR incidents, and audit entries. |
 | `011_seed_runtime_and_ebpf.sql` | Seeds runtime, kernel, container, and eBPF observability records. |
 | `012_seed_network_and_dns_threats.sql` | Seeds IPv6/egress firewall rules, DNS and lateral-movement alerts, additional IOCs, and audit records. |
+| `013_module_items_and_constraints.sql` | Adds `kwall_module_items` (CRUD parity with `/api/v1/{module}/items`), `chk_kwall_firewall_port_order` (`port_end >= port_start`), `uq_kwall_iocs_kind_lower_value`, `trg_kwall_audit_immutable` (blocks `UPDATE`/`DELETE` on `kwall_audit_records`), and `fn_upsert_module_item`. |
+| `014_verify_and_analyze.sql` | Refreshes `ANALYZE` statistics across all tables after seeding and asserts RBAC role count (`4`) and firewall port ordering. |
 
 ---
 
@@ -40,7 +42,8 @@ When the `kwall-db` container starts for the first time, `deployments/docker/Doc
 | `kwall_threat_intel_iocs` | `ioc_id` | Unique `(kind, value)` IOCs (`ip`, `domain`, `sha256`) with `0..100` confidence scores and optional MITRE technique. |
 | `kwall_rbac_roles` | `role_name` | The four allowed RBAC roles and their permission arrays. |
 | `kwall_rbac_users` | `subject` | User principals assigned to a valid role in `kwall_rbac_roles`. |
-| `kwall_audit_records` | `record_id` | Immutable-style audit trail of who tried what action, on which target, and whether it was allowed. |
+| `kwall_audit_records` | `record_id` | Append-only audit trail protected by `trg_kwall_audit_immutable` (blocks `UPDATE` and `DELETE`). |
+| `kwall_module_items` | `id` | Generic mutable resource items backing `/api/v1/{module}/items` CRUD endpoints across the 16 canonical modules. |
 
 ---
 
@@ -56,10 +59,13 @@ Rather than using generic B-tree indexes everywhere, `kwall-db` matches each ind
    - `idx_kwall_firewall_active_priority` (`WHERE enabled = TRUE`)
    - `idx_kwall_incidents_active_status` (`WHERE status IN ('open', 'triaging', 'contained')`)
    - `idx_kwall_policies_enabled` (`WHERE enabled = TRUE`)
+   - `idx_kwall_module_items_active` (`(module, id) INCLUDE (name, version) WHERE enabled = TRUE`)
 4. **Compact GIN index (`jsonb_path_ops`)** for fast JSONB containment (`@>`) filtering:
    - `idx_kwall_alerts_payload_gin`
 5. **BRIN indexes** (`pages_per_range = 32`) for tiny, efficient range scans on append-only time-ordered tables:
    - `idx_kwall_alerts_ts_brin`, `idx_kwall_audit_ts_brin`
+6. **Unique functional index** for case-insensitive IOC deduplication (`013_module_items_and_constraints.sql`):
+   - `uq_kwall_iocs_kind_lower_value` (`(kind, lower(value))`)
 
 ---
 
