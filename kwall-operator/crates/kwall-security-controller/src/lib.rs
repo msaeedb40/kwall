@@ -3,7 +3,29 @@
 use kwall_crds::{
     Condition, ConditionType, KwallSecurityPolicySpec, NodeRolloutStatus, PolicyStatus,
 };
-use kwall_operator_core::ready_status;
+use kwall_operator_core::{failed_status, ready_status, ReconcileAction, Reconciler};
+
+/// Stateless idempotent controller for `KwallSecurityPolicy`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SecurityPolicyController;
+
+impl Reconciler<KwallSecurityPolicySpec> for SecurityPolicyController {
+    fn reconcile(
+        &self,
+        spec: &KwallSecurityPolicySpec,
+        generation: u64,
+        total_nodes: u32,
+    ) -> (PolicyStatus, ReconcileAction) {
+        if let Err(reason) = spec.validate() {
+            return (
+                failed_status(generation, total_nodes, reason),
+                ReconcileAction::RequeueAfterSecs(30),
+            );
+        }
+        let status = reconcile_security_policy(spec, generation, total_nodes);
+        (status, ReconcileAction::RequeueAfterSecs(300))
+    }
+}
 
 /// Reconcile a `KwallSecurityPolicy` spec into its observed status.
 pub fn reconcile_security_policy(
@@ -11,6 +33,9 @@ pub fn reconcile_security_policy(
     generation: u64,
     total_nodes: u32,
 ) -> PolicyStatus {
+    if let Err(reason) = spec.validate() {
+        return failed_status(generation, total_nodes, reason);
+    }
     if !spec.enabled {
         return PolicyStatus {
             phase: "Disabled".to_owned(),
@@ -46,5 +71,19 @@ mod tests {
         assert_eq!(status.phase, "Ready");
         assert_eq!(status.observed_generation, 3);
         assert_eq!(status.nodes.ready, 5);
+    }
+
+    #[test]
+    fn rejects_invalid_enforcement_mode() {
+        let controller = SecurityPolicyController;
+        let spec = KwallSecurityPolicySpec {
+            enabled: true,
+            enforcement_mode: "yolo".to_owned(),
+            ebpf_enabled: true,
+            automatic_blocking: false,
+        };
+        let (status, action) = controller.reconcile(&spec, 2, 4);
+        assert_eq!(status.phase, "Failed");
+        assert_eq!(action, ReconcileAction::RequeueAfterSecs(30));
     }
 }
