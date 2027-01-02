@@ -15,6 +15,9 @@ docker build -f deployments/docker/Dockerfile.api -t ghcr.io/kwall/kwall-api:0.1
 docker build -f deployments/docker/Dockerfile.server -t ghcr.io/kwall/kwall-server:0.1.0 .
 docker build -f deployments/docker/Dockerfile.operator -t ghcr.io/kwall/kwall-operator:0.1.0 .
 
+# Dashboard frontend (multi-stage Angular build -> nginx on :8080)
+docker build -f kwall-secobs/Dockerfile.app -t ghcr.io/kwall/kwall-secobs:0.1.0 ./kwall-secobs
+
 # Database and observability stack
 docker build -f deployments/docker/Dockerfile.db -t ghcr.io/kwall/kwall-db:0.1.0 .
 docker build -f deployments/docker/Dockerfile.otel -t ghcr.io/kwall/kwall-otel:0.1.0 .

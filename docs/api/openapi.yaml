@@ -31,12 +31,40 @@ paths:
       operationId: getMetrics
       responses:
         "200":
-          description: Prometheus text exposition format
+          description: Live Prometheus text exposition format (including optional HostMetricsSnapshot metrics)
           content:
             text/plain:
               schema:
                 type: string
-                example: "# TYPE kwall_api_up gauge\nkwall_api_up 1\n"
+                example: "# TYPE kwall_api_up gauge\nkwall_api_up 1\n# TYPE kwall_api_requests_total counter\nkwall_api_requests_total 0\n# TYPE kwall_api_errors_total counter\nkwall_api_errors_total 0\n# TYPE kwall_api_audit_denied_total counter\nkwall_api_audit_denied_total 0\n# TYPE kwall_ws_active_connections gauge\nkwall_ws_active_connections 0\n"
+
+  /api/v1/openapi.json:
+    get:
+      summary: OpenAPI endpoint summary JSON
+      operationId: getOpenApiSummary
+      responses:
+        "200":
+          description: Canonical list of REST and WebSocket endpoints
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenApiInfo"
+
+  /ws/v1/{stream}:
+    parameters:
+      - $ref: "#/components/parameters/WsStreamParam"
+    get:
+      summary: WebSocket stream upgrade (requires read_telemetry permission)
+      operationId: streamWsEvents
+      parameters:
+        - $ref: "#/components/parameters/RoleHeader"
+      responses:
+        "101":
+          description: Switching Protocols (WebSocket connected; emits initial WsFrame ack)
+        "403":
+          description: Forbidden (role lacks read_telemetry permission)
+        "404":
+          description: Unknown stream name
 
   /api/v1/dashboard:
     get:
@@ -305,7 +333,15 @@ components:
       required: false
       schema:
         type: string
-      description: Anti-CSRF token header for credentialed browser requests
+      description: Anti-CSRF token header required on mutating requests (POST, PUT, PATCH, DELETE) when a Cookie header is present
+    WsStreamParam:
+      name: stream
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [security, network, flows, metrics, logs, events, threats, xdr, agents]
+      description: WebSocket event stream channel name
 
   responses:
     ModuleReady:
@@ -385,3 +421,40 @@ components:
         enabled:
           type: boolean
           nullable: true
+
+    OpenApiInfo:
+      type: object
+      required: [title, version, rest_endpoints, ws_endpoints]
+      properties:
+        title:
+          type: string
+          example: kWALL API
+        version:
+          type: string
+          example: 1.0.0
+        rest_endpoints:
+          type: array
+          items:
+            type: string
+        ws_endpoints:
+          type: array
+          items:
+            type: string
+
+    WsFrame:
+      type: object
+      required: [stream, event_id, timestamp_ns, payload]
+      properties:
+        stream:
+          type: string
+          example: events
+        event_id:
+          type: string
+          example: ws-events-1
+        timestamp_ns:
+          type: integer
+          format: int64
+          minimum: 0
+        payload:
+          type: object
+          additionalProperties: true

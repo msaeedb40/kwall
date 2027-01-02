@@ -23,15 +23,17 @@ kWALL uses **Role-Based Access Control (RBAC)** exclusively. Attribute-Based Acc
 | Manage cluster (`manage_cluster`) | — | — | — | Yes |
 
 ### Fail-Closed Behavior
-- Missing or unrecognized `X-Kwall-Role` headers default to **`viewer`** (least privilege).
+- Missing or unrecognized `X-Kwall-Role` headers default to **`viewer`** (least privilege) via the pluggable RBAC-only `TokenAuthenticator` trait (`HeaderRoleAuthenticator` default).
+- In `kwall-secobs`, `roleInterceptor` attaches `X-Kwall-Role` and fails closed to `viewer`.
 - `KwallConfig::validate()` refuses to start when `rbac.enabled = false`.
-- The four-role constraint is mirrored in PostgreSQL (`kwall-db/001_schema.sql`), and decisions are auditable in `kwall_audit_records`.
+- The four-role constraint is mirrored in PostgreSQL (`kwall-db/001_schema.sql`), and allowed/denied API decisions are recorded via `OperationalStore::append_audit` (`kwall_audit_records`).
 
 ---
 
 ## 2. Browser, CSRF, and Request Protection
 
-- **CSRF / XSRF protection:** `kwall-api` allows the `X-XSRF-TOKEN` header for credentialed browser requests.
+- **CSRF / XSRF protection:** `xsrf_middleware` enforces `X-XSRF-TOKEN` on mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) whenever a `Cookie` header is present.
+- **Request correlation:** `request_id_middleware` generates or propagates `X-Request-Id` on every request and response.
 - **No `localStorage`:** Sensitive state and tokens are never stored in `localStorage`. CI fails if `localStorage` appears in `kwall-secobs/src/`.
 - **Strict TypeScript:** CI fails if explicit `any` appears in `kwall-secobs/src/`.
 - **Bounded request sizes:** CRUD mutation requests (`POST` / `PUT`) are capped at **64 KiB**.
@@ -79,6 +81,7 @@ All Docker images in `deployments/docker/` use multi-stage builds and non-root r
 | Service | Dockerfile | Runtime User | Exposed Ports | Notes |
 |---|---|---|---|---|
 | `kwall-api` | `Dockerfile.api` | UID `65532` (`kwall`) | `8080`, `9090` | Non-root Debian Bookworm slim |
+| `kwall-secobs` | `kwall-secobs/Dockerfile.app` | non-root nginx | `8080` | Multi-stage Angular static build served via hardened `nginx.conf` |
 | `kwall-server` | `Dockerfile.server` | UID `65532` (`kwall`) | — | Non-root Debian Bookworm slim |
 | `kwall-operator` | `Dockerfile.operator` | UID `65532` (`kwall`) | — | Non-root Debian Bookworm slim |
 | `kwall-agent` | `Dockerfile.agent` | k8s `securityContext` | — | Needs `CAP_BPF`, `CAP_NET_ADMIN`, `CAP_PERFMON`, `CAP_SYS_RESOURCE` |

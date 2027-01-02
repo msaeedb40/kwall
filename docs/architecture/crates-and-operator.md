@@ -20,8 +20,8 @@ The root workspace contains **34 crates** (plus the standalone `#![no_std]` kern
 ### eBPF Foundation
 | Crate | What It Does |
 |---|---|
-| `kwall-ebpf` | `#![no_std]` Aya kernel crate containing `KWALL_EVENTS` (16 MiB ring buffer), `KWALL_PACKET_STATS` (`PerCpuArray`), XDP packet stats, and `sched_process_exec` tracepoint. Built separately with nightly + `bpf-linker`. |
-| `kwall-ebpf-events` | Safe, `no_std`-compatible decoder for fixed-width event frames (`EventHeader` 32 B, `ProcessExecPayload` 32 B, `PacketEventPayload` 24 B, `EVENT_ABI_VERSION = 1`). |
+| `kwall-ebpf` | `#![no_std]` Aya kernel crate containing `KWALL_EVENTS` (16 MiB ring buffer), `KWALL_PACKET_STATS` (`PerCpuArray`), `kwall_xdp_stats` (index 0), `kwall_tc_stats` (index 1), `kwall_sched_process_exec` tracepoint, and `kwall_kprobe_hook` (`EventKind::KernelProbe`). Built separately with nightly + `bpf-linker`. |
+| `kwall-ebpf-events` | Safe, `no_std`-compatible decoder for fixed-width event frames (`EventHeader` 32 B, `ProcessExecPayload` 32 B, `PacketEventPayload` 24 B with `to_le_bytes()` / `decode()`, `EVENT_ABI_VERSION = 1`). |
 | `kwall-ebpf-maps` | Shared BPF map specifications, naming conventions, and utilization telemetry. |
 | `kwall-ebpf-verifier` | Unprivileged preflight checks (kernel version, `/sys/kernel/btf/vmlinux`, BPF LSM) and fallback recommendations. |
 | `kwall-ebpf-loader` | eBPF program lifecycle, attachment tracking, and graceful fallback planning. |
@@ -62,10 +62,10 @@ The root workspace contains **34 crates** (plus the standalone `#![no_std]` kern
 ### Runnable Binaries & API Gateway
 | Crate | What It Does |
 |---|---|
-| `kwall-agent` | Node agent for standalone Linux servers or Kubernetes DaemonSets. |
+| `kwall-agent` | Node agent for standalone Linux servers or Kubernetes DaemonSets. Connects `BoundedEventQueue` → `AdaptiveSampler` (never drops `High`/`Critical`) → `EventFanOut`, with bounded 256-sample `LatencyPercentiles` tracking (zero Kubernetes dependency). |
 | `kwall-server` | Control plane server coordinating registered agents and policies. |
 | `kwall-cli` | CLI tool (`preflight`, `validate-config <path>`, `version`). |
-| `kwall-api` | Axum REST & WebSocket gateway (`/healthz`, `/metrics`, 16 module routes, RBAC CRUD, 9 WebSocket channels, strict CORS). |
+| `kwall-api` | Axum REST & WebSocket gateway (`/healthz`, live Prometheus `/metrics`, `/api/v1/openapi.json`, 16 module routes, RBAC CRUD backed by `OperationalStore` audit logs, 9 `/ws/v1/{stream}` routes with bounded `EventBroadcaster`, pluggable `TokenAuthenticator`, `request_id_middleware`, `xsrf_middleware`, and strict CORS). |
 
 ### Using `kwall-cli`
 ```bash
@@ -92,18 +92,20 @@ Separate Rust workspace with `unsafe_code = "forbid"` and strict Clippy lints. C
 Standard condition types: `Accepted`, `Ready`, `ProgramLoaded`, `ProgramAttached`, `Enforced`, `Degraded`, and `Failed`.
 
 ### Operator Crates & 8 Controllers
-| Crate | What It Manages |
+All 8 domain controllers implement the idempotent `Reconciler<Spec>` trait from `kwall-operator-core` with validation and `Ready` / `Disabled` / `Degraded` / `Failed` status transitions.
+
+| Crate | Controller Struct & Managed CRDs |
 |---|---|
-| `kwall-crds` | CRD API groups, `Condition`, `NodeRolloutStatus`, `PolicyStatus`, `KwallSecurityPolicySpec`. |
-| `kwall-operator-core` | Shared reconciliation helpers: finalizers, exponential backoff, status updates. |
-| `kwall-security-controller` | `KwallSecurityPolicy` (`security.kwall.io`) |
-| `kwall-network-controller` | `KwallNetworkPolicy`, `KwallIPSet`, `KwallDDoSProtection` (`network.kwall.io`) |
-| `kwall-ebpf-controller` | eBPF program lifecycle and node rollout state |
-| `kwall-observability-controller` | `KwallObservability`, collectors, profiling (`observability.kwall.io`) |
-| `kwall-detection-controller` | `KwallDetectionRule`, `KwallBehaviorPolicy` (`detection.kwall.io`) |
-| `kwall-xdr-controller` | `KwallXDRPolicy` (`xdr.kwall.io`) |
-| `kwall-soar-controller` | `KwallPlaybook`, `KwallResponsePolicy` (`response.kwall.io`) |
-| `kwall-agent-controller` | `KwallAgent`, `KwallConfig`, `KwallUpgrade` (`system.kwall.io`) |
+| `kwall-crds` | CRD API groups, `Condition`, `NodeRolloutStatus`, `PolicyStatus`, desired-state specs for all 7 API groups (`KwallSecurityPolicySpec::validate()`), and optional `--features kube` deriving `kube::CustomResource` + `schemars::JsonSchema` (`kube 0.98.0`, `k8s-openapi 0.24.0`, `schemars 0.8.22`). |
+| `kwall-operator-core` | `Reconciler<Spec>`, `ReconcileAction`, `FinalizerPhase`, `next_finalizer_phase()`, exponential backoff, and `ready_status` / `degraded_status` / `failed_status`. |
+| `kwall-security-controller` | `SecurityPolicyController` — `KwallSecurityPolicy` (`security.kwall.io`) |
+| `kwall-network-controller` | `NetworkPolicyController` — `KwallNetworkPolicy`, `KwallIPSet`, `KwallDDoSProtection` (`network.kwall.io`) |
+| `kwall-ebpf-controller` | `EbpfController` — eBPF hook rollout state (`KwallAgentSpec`) |
+| `kwall-observability-controller` | `ObservabilityController` — `KwallObservability`, collectors, profiling (`observability.kwall.io`) |
+| `kwall-detection-controller` | `DetectionRuleController` — `KwallDetectionRule`, `KwallBehaviorPolicy` (`detection.kwall.io`) |
+| `kwall-xdr-controller` | `XdrPolicyController` — `KwallXDRPolicy` (`xdr.kwall.io`) |
+| `kwall-soar-controller` | `SoarPlaybookController` — `KwallPlaybook`, `KwallResponsePolicy` (`response.kwall.io`) |
+| `kwall-agent-controller` | `AgentController` — `KwallAgent`, `KwallConfig`, `KwallUpgrade` (`system.kwall.io`) |
 
 ---
 
@@ -120,7 +122,10 @@ Standard condition types: `Accepted`, `Ready`, `ProgramLoaded`, `ProgramAttached
 - **Graphs:** `TopologyGraphComponent` (keyboard-focusable rows with Enter/Space selection and `.badge-critical`/`.badge-low` status pills).
 - **Utilities (`utils/render.utils.ts`):** `createRafCoalescer`, `createCancellableRafCoalescer`, stack-safe `computeMax`, `computePercentile`, and `computeLatencyPercentiles` (`p95Us`, `p99Us`, `sampleCount`).
 
-### Shared Components & Layouts
+### Shared Components, Services & Layouts
+- **`CrudPanelComponent`:** Reusable RBAC-gated CRUD panel wired to `/api/v1/{module}/items` (create, filter, sort, bulk enable/disable/delete, inspect, inline edit, duplicate, JSON import/export).
+- **`KwallWsService` (`core/websocket/`):** Typed `stream<T>()` Observable over `WsFrame<T>` with runtime frame guard, exponential-backoff reconnect, and clean unsubscribe teardown.
+- **`roleInterceptor` (`core/interceptors/`):** Attaches `X-Kwall-Role` from `AuthStateService` and fails closed to `viewer`.
 - **`DataTableComponent`:** Generic typed table with numeric-aware sorting (`localeCompare(..., { numeric: true, sensitivity: 'base' })`), `aria-sort`, and `↑`/`↓` indicators.
 - **`SeverityBadgeComponent`:** Icon + text badge backed by a `computed` signal.
 - **`HasPermissionDirective`:** RBAC structural directive that avoids recreating embedded views when permission is unchanged.

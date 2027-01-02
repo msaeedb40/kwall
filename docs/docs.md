@@ -23,12 +23,12 @@ You can run kWALL on a single standalone Linux server (via `install.sh` or direc
 | Guide | What You Will Find |
 |---|---|
 | [Core Architectural Invariants](./architecture/0001-core-invariants.md) | The non-negotiable design rules behind kWALL's eBPF foundation, data model, safety posture, and defaults. |
-| [Crates, Operator & Dashboard Reference](./architecture/crates-and-operator.md) | Plain-English tour of all 34 Rust crates, `kwall-ebpf`, `p95/p99` latency profiling, `kwall-cli`, the Kubernetes operator, and the Angular/`kwall-D3` dashboard. |
+| [Crates, Operator & Dashboard Reference](./architecture/crates-and-operator.md) | Plain-English tour of all 34 Rust crates, `kwall-ebpf` (XDP, TC, tracepoint, kprobe), `kwall-agent` sampling & `p95/p99` latency profiling, `kwall-cli`, all 8 `kwall-operator` controllers (+ optional `--features kube`), and the Angular/`kwall-D3` dashboard (`CrudPanelComponent`, `KwallWsService`, `roleInterceptor`). |
 | [GitHub Workflows & Branch Pipeline](./architecture/branch-pipeline.md) | The `works` → `securitycheck` → `main` promotion model, all 5 GitHub Actions workflows, caching/timeouts, and `v1.0.0` release automation. |
-| [API Guide](./api/api.md) | All REST, CRUD, health, metrics, and WebSocket endpoints with examples and role requirements. |
-| [OpenAPI 3.1.0 Spec](./api/openapi.yaml) | Complete schema and route specification for `kwall-api`. |
-| [Security Architecture](./security/security.md) | RBAC-only auth, CSRF/XSRF & browser storage rules, CORS allowlist, eBPF verifier boundary, Gitleaks/`cargo-audit` configs, and container/network hardening. |
-| [Deployment Guide](./deployment/deployment.md) | Docker multi-stage images, OpenTelemetry Collector, Prometheus Operator, Envoy Gateway, Helm chart, and standalone Linux installation. |
+| [API Guide](./api/api.md) | All 16 REST routes, RBAC CRUD (with `OperationalStore` audit trail), `/api/v1/openapi.json`, live Prometheus `/metrics`, and 9 `/ws/v1/{stream}` WebSocket channels. |
+| [OpenAPI 3.1.0 Spec](./api/openapi.yaml) | Complete schema and route specification for `kwall-api` (22 paths, 7 schemas, including `WsFrame` and `OpenApiInfo`). |
+| [Security Architecture](./security/security.md) | RBAC-only `TokenAuthenticator` + `roleInterceptor`, `xsrf_middleware` & `request_id_middleware`, browser storage rules, CORS allowlist, eBPF verifier boundary, Gitleaks/`cargo-audit` configs, and container/network hardening (including `kwall-secobs/Dockerfile.app`). |
+| [Deployment Guide](./deployment/deployment.md) | Docker multi-stage images (including `kwall-secobs/Dockerfile.app`), OpenTelemetry Collector, Prometheus Operator, Envoy Gateway, Helm chart, and standalone Linux installation. |
 | [Database Guide (`kwall-db`)](./deployment/database.md) | PostgreSQL 17 tables, seed scripts (`001`–`012`), query guidelines, and index strategy. |
 
 ---
@@ -39,10 +39,11 @@ You can run kWALL on a single standalone Linux server (via `install.sh` or direc
 # Root Rust workspace (fmt, clippy -D warnings, tests)
 make check
 
-# Operator workspace
+# Operator workspace (default + optional kube-rs CRD feature)
 cargo fmt --all --manifest-path kwall-operator/Cargo.toml -- --check
 cargo clippy --manifest-path kwall-operator/Cargo.toml --workspace --all-targets -- -D warnings
 cargo test --manifest-path kwall-operator/Cargo.toml --workspace
+cargo check --manifest-path kwall-operator/Cargo.toml -p kwall-crds --features kube
 
 # RustSec audit (uses .cargo/audit.toml)
 cargo audit --no-fetch

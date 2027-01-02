@@ -6,12 +6,13 @@ For tooling, code generation, or exact JSON schemas, use the machine-readable [O
 
 ---
 
-## 1. Health & Metrics
+## 1. Health, OpenAPI & Metrics
 
 | Method | Path | What It Returns |
 |---|---|---|
 | `GET` | `/healthz` | Service health JSON, e.g. `{"service":"kwall-api","healthy":true}` |
-| `GET` | `/metrics` | Prometheus metrics in text format (`kwall_api_up 1`) |
+| `GET` | `/api/v1/openapi.json` | JSON summary listing all 16 REST and 9 WebSocket endpoints (`OpenApiInfo`) |
+| `GET` | `/metrics` | Live Prometheus metrics: `kwall_api_up`, `kwall_api_requests_total`, `kwall_api_errors_total`, `kwall_api_audit_denied_total`, `kwall_ws_active_connections`, plus optional `HostMetricsSnapshot` metrics via `kwall-observability` |
 
 ---
 
@@ -50,13 +51,13 @@ Any module (`{module}`) supports creating, reading, updating, and deleting resou
 | `PUT` | `/api/v1/{module}/items/{id}` | `manage_policies` | Updates `name`/`enabled` and increments `version` |
 | `DELETE` | `/api/v1/{module}/items/{id}` | `manage_policies` | Removes the item (`204 No Content`), or `404 Not Found` |
 
-> **Development vs. Production Storage:** In-memory storage (`Arc<Mutex<BTreeMap<...>>>`) is used in `ApiState` for fast local runs and unit tests. Production deployments persist operational state in PostgreSQL 17 (`kwall-db`).
+> **Storage & Audit Trail:** `ApiState` wraps `kwall-storage::OperationalStore` (`InMemoryStore` by default for fast local runs and tests; PostgreSQL 17 `kwall-db` in production). Every CRUD mutation (both allowed and RBAC-denied) records an `AuditRecord` via `append_audit`, and successful mutations publish a typed `WsFrame` to `/ws/v1/events`.
 
 ---
 
 ## 4. Real-Time WebSocket Channels (9 Streams)
 
-The dashboard can subscribe to live updates on these WebSocket paths:
+All 9 WebSocket upgrade routes are mounted at `/ws/v1/{stream}` behind a bounded `EventBroadcaster` (`capacity = 256`, `Permission::ReadTelemetry` required). On connect, the server emits a `WsFrame` ack, handles ping/pong, and drops lagged frames on slow consumers rather than growing memory unboundedly.
 
 - `/ws/v1/security`
 - `/ws/v1/network`
@@ -68,15 +69,17 @@ The dashboard can subscribe to live updates on these WebSocket paths:
 - `/ws/v1/xdr`
 - `/ws/v1/agents`
 
+Each frame uses the typed envelope `{ "stream", "event_id", "timestamp_ns", "payload" }` consumed by `KwallWsService.stream<T>()` in `kwall-secobs`.
+
 ---
 
 ## 5. Headers, Roles & CORS
 
 | Header | Purpose |
 |---|---|
-| `X-Kwall-Role` | Caller's RBAC role (`viewer`, `analyst`, `operator`, `admin`). Missing or unknown values safely default to **`viewer`**. |
-| `X-XSRF-TOKEN` | Anti-CSRF token header allowed on credentialed browser requests. |
-| `X-Request-Id` | Request correlation ID accepted from clients and exposed in responses. |
+| `X-Kwall-Role` | Caller's RBAC role (`viewer`, `analyst`, `operator`, `admin`) resolved via the pluggable `TokenAuthenticator` trait (`HeaderRoleAuthenticator` default). Missing or unknown values safely default to **`viewer`**. |
+| `X-XSRF-TOKEN` | Anti-CSRF token header enforced by `xsrf_middleware` on mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) whenever a `Cookie` header is present. |
+| `X-Request-Id` | Request correlation ID generated or propagated on every request/response by `request_id_middleware`. |
 
 ### Role Permissions at a Glance
 
