@@ -29,9 +29,10 @@ export class KwallApiService {
       : new HttpContext().set(REQUEST_TIMEOUT_MS, timeoutMs);
   }
 
-  getHealth(): Observable<HealthResponse> {
+  getHealth(timeoutMs?: number): Observable<HealthResponse> {
     return this.http.get<HealthResponse>(`${this.config.apiBaseUrl}/healthz`, {
       withCredentials: true,
+      context: this.buildContext(timeoutMs),
     });
   }
 
