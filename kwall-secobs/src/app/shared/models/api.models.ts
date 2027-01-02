@@ -37,6 +37,13 @@ export interface UpdateResourceRequest {
   readonly enabled?: boolean;
 }
 
+export interface WsFrame<T = Record<string, unknown>> {
+  readonly stream: string;
+  readonly event_id: string;
+  readonly timestamp_ns: number;
+  readonly payload: T;
+}
+
 export type RestModulePath =
   | '/api/v1/dashboard'
   | '/api/v1/security'

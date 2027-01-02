@@ -1,4 +1,7 @@
-//! Canonical list of REST API routes mirrored in `docs/api/openapi.yaml`.
+//! Canonical list of REST API routes and OpenAPI summary mirrored in `docs/api/openapi.yaml`.
+
+use crate::websocket::WS_ENDPOINTS;
+use serde::Serialize;
 
 pub const REST_ENDPOINTS: &[&str] = &[
     "/api/v1/dashboard",
@@ -18,3 +21,20 @@ pub const REST_ENDPOINTS: &[&str] = &[
     "/api/v1/threat-intel",
     "/api/v1/soar",
 ];
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OpenApiInfo {
+    pub title: &'static str,
+    pub version: &'static str,
+    pub rest_endpoints: &'static [&'static str],
+    pub ws_endpoints: &'static [&'static str],
+}
+
+pub fn openapi_summary() -> OpenApiInfo {
+    OpenApiInfo {
+        title: "kWALL API",
+        version: "1.0.0",
+        rest_endpoints: REST_ENDPOINTS,
+        ws_endpoints: WS_ENDPOINTS,
+    }
+}

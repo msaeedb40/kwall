@@ -210,6 +210,42 @@ pub struct PacketEventPayload {
 
 impl PacketEventPayload {
     pub const BYTE_LEN: u32 = 24;
+
+    /// Encode packet summary payload into a fixed 24-byte little-endian buffer.
+    pub fn to_le_bytes(self) -> [u8; 24] {
+        let mut buf = [0u8; 24];
+        buf[0..4].copy_from_slice(&self.ifindex.to_le_bytes());
+        buf[4] = self.protocol;
+        buf[5] = self.action;
+        buf[6] = self.ip_version;
+        buf[7] = self.direction;
+        buf[8..10].copy_from_slice(&self.src_port.to_le_bytes());
+        buf[10..12].copy_from_slice(&self.dst_port.to_le_bytes());
+        buf[12..16].copy_from_slice(&self.packet_len.to_le_bytes());
+        buf[16..24].copy_from_slice(&self.reserved.to_le_bytes());
+        buf
+    }
+
+    /// Safely decode a 24-byte packet summary payload without `unsafe`.
+    pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
+        let Some(slice) = bytes.get(..24) else {
+            return Err(DecodeError::TruncatedPayload {
+                expected: Self::BYTE_LEN,
+                actual: bytes.len() as u64,
+            });
+        };
+        Ok(Self {
+            ifindex: read_u32_le(slice, 0)?,
+            protocol: slice[4],
+            action: slice[5],
+            ip_version: slice[6],
+            direction: slice[7],
+            src_port: read_u16_le(slice, 8)?,
+            dst_port: read_u16_le(slice, 10)?,
+            packet_len: read_u32_le(slice, 12)?,
+            reserved: read_u64_le(slice, 16)?,
+        })
+    }
 }
 
 /// Errors produced when decoding raw ring-buffer event frames.
@@ -280,5 +316,29 @@ mod tests {
         };
         let bytes = payload.to_le_bytes();
         assert_eq!(ProcessExecPayload::decode(&bytes), Ok(payload));
+    }
+
+    #[test]
+    fn packet_event_payload_round_trip_and_truncation() {
+        let payload = PacketEventPayload {
+            ifindex: 2,
+            protocol: 6,
+            action: 1,
+            ip_version: 4,
+            direction: 0,
+            src_port: 443,
+            dst_port: 51_234,
+            packet_len: 1500,
+            reserved: 0,
+        };
+        let bytes = payload.to_le_bytes();
+        assert_eq!(PacketEventPayload::decode(&bytes), Ok(payload));
+        assert_eq!(
+            PacketEventPayload::decode(&bytes[..10]),
+            Err(DecodeError::TruncatedPayload {
+                expected: PacketEventPayload::BYTE_LEN,
+                actual: 10,
+            })
+        );
     }
 }

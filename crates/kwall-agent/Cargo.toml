@@ -6,8 +6,11 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+kwall-common = { workspace = true }
 kwall-config = { workspace = true }
+kwall-core = { workspace = true }
 kwall-ebpf-verifier = { workspace = true }
+kwall-observability = { path = "../kwall-observability" }
 kwall-pipeline = { workspace = true }
 serde = { workspace = true }
 
