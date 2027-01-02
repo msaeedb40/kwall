@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { CrudPanelComponent } from '../../shared/components/crud-panel.component';
 import { TopologyGraphComponent } from '../../kwall-D3/graphs/topology-graph.component';
 import { ChartA11yMeta, TopologyEdge, TopologyNode } from '../../kwall-D3/interfaces/chart.interfaces';
 
 @Component({
   selector: 'kwall-flows',
   standalone: true,
-  imports: [TopologyGraphComponent],
+  imports: [TopologyGraphComponent, CrudPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="flows-heading" class="kwall-container space-y-6">
@@ -29,6 +30,7 @@ import { ChartA11yMeta, TopologyEdge, TopologyNode } from '../../kwall-D3/interf
       </header>
 
       <kwall-topology-graph [nodes]="nodes()" [edges]="filteredEdges()" [a11y]="a11y" />
+      <kwall-crud-panel endpoint="/api/v1/flows" itemLabel="Flow Policy" />
     </section>
   `,
 })

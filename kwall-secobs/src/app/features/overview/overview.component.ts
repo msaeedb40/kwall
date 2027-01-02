@@ -7,12 +7,13 @@ import {
   TopologyEdge,
   TopologyNode,
 } from '../../kwall-D3/interfaces/chart.interfaces';
+import { CrudPanelComponent } from '../../shared/components/crud-panel.component';
 import { SeverityBadgeComponent } from '../../shared/components/severity-badge.component';
 
 @Component({
   selector: 'kwall-overview',
   standalone: true,
-  imports: [TimeSeriesChartComponent, TopologyGraphComponent, SeverityBadgeComponent],
+  imports: [TimeSeriesChartComponent, TopologyGraphComponent, SeverityBadgeComponent, CrudPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="overview-heading" class="kwall-container space-y-6">
@@ -47,6 +48,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge.c
 
       <kwall-time-series-chart [series]="threatSeries()" [a11y]="chartA11y" />
       <kwall-topology-graph [nodes]="nodes()" [edges]="edges()" [a11y]="topologyA11y" />
+      <kwall-crud-panel endpoint="/api/v1/dashboard" itemLabel="Overview Policy" />
     </section>
   `,
 })

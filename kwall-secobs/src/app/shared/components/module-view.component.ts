@@ -11,6 +11,7 @@ import { KwallApiService } from '../../core/api/kwall-api.service';
 import { TimeSeriesChartComponent } from '../../kwall-D3/charts/time-series-chart.component';
 import { ChartA11yMeta, SeriesDataset } from '../../kwall-D3/interfaces/chart.interfaces';
 import { ModuleResponse, RestModulePath } from '../models/api.models';
+import { CrudPanelComponent } from './crud-panel.component';
 import { DataTableComponent, TableColumn } from './data-table.component';
 import { SeverityBadgeComponent, SeverityLevel } from './severity-badge.component';
 
@@ -29,7 +30,7 @@ interface SummaryRow {
 @Component({
   selector: 'kwall-module-view',
   standalone: true,
-  imports: [TimeSeriesChartComponent, DataTableComponent, SeverityBadgeComponent],
+  imports: [TimeSeriesChartComponent, DataTableComponent, SeverityBadgeComponent, CrudPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section [attr.aria-labelledby]="headingId()" class="space-y-6">
@@ -39,16 +40,16 @@ interface SummaryRow {
             {{ title() }}
           </h1>
           <p class="mt-1 text-xs text-kwall-muted">
-            Endpoint: <code class="rounded bg-kwall-surface px-1.5 py-0.5">{{ endpoint() }}</code>
+            Unified security and observability view.
           </p>
         </div>
         <div class="flex items-center gap-2">
           @if (apiOnline()) {
             <kwall-severity-badge severity="low" />
-            <span class="text-xs text-kwall-muted">Live API</span>
+            <span class="text-xs text-kwall-muted">Connected</span>
           } @else {
             <kwall-severity-badge severity="info" />
-            <span class="text-xs text-kwall-muted">API offline — start kwall-api on :8080</span>
+            <span class="text-xs text-kwall-muted">Standby</span>
           }
         </div>
       </div>
@@ -79,9 +80,11 @@ interface SummaryRow {
         <kwall-data-table
           [columns]="columns"
           [rows]="rows()"
-          [emptyTitle]="'No live records from ' + endpoint()"
+          [emptyTitle]="'No live records available'"
         />
       </div>
+
+      <kwall-crud-panel [endpoint]="endpoint()" [itemLabel]="title() + ' Item'" />
     </section>
   `,
 })
@@ -104,7 +107,7 @@ export class ModuleViewComponent {
 
   protected readonly chartA11y = computed<ChartA11yMeta>(() => ({
     title: `${this.title()} Activity`,
-    description: `Recent telemetry trend for ${this.endpoint()}`,
+    description: `Recent telemetry trend for ${this.title()}`,
   }));
 
   protected readonly chartSeries = computed<SeriesDataset>(() => ({

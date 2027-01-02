@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { CrudPanelComponent } from '../../shared/components/crud-panel.component';
 import { DataTableComponent, TableColumn } from '../../shared/components/data-table.component';
 
 interface IncidentRow {
@@ -11,7 +12,7 @@ interface IncidentRow {
 @Component({
   selector: 'kwall-incidents',
   standalone: true,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, CrudPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="incidents-heading" class="kwall-container space-y-6">
@@ -26,6 +27,7 @@ interface IncidentRow {
         [rows]="incidents()"
         emptyTitle="No open incidents"
       />
+      <kwall-crud-panel endpoint="/api/v1/incidents" itemLabel="Incident" />
     </section>
   `,
 })

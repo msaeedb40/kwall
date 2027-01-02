@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TopologyGraphComponent } from '../../kwall-D3/graphs/topology-graph.component';
 import { ChartA11yMeta, TopologyEdge, TopologyNode } from '../../kwall-D3/interfaces/chart.interfaces';
+import { CrudPanelComponent } from '../../shared/components/crud-panel.component';
 import { DataTableComponent, TableColumn } from '../../shared/components/data-table.component';
 
 interface XdrCorrelationRow {
@@ -13,7 +14,7 @@ interface XdrCorrelationRow {
 @Component({
   selector: 'kwall-xdr',
   standalone: true,
-  imports: [TopologyGraphComponent, DataTableComponent],
+  imports: [TopologyGraphComponent, DataTableComponent, CrudPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="xdr-heading" class="kwall-container space-y-6">
@@ -29,6 +30,7 @@ interface XdrCorrelationRow {
         [rows]="rows()"
         emptyTitle="No active XDR correlations"
       />
+      <kwall-crud-panel endpoint="/api/v1/xdr" itemLabel="XDR Rule" />
     </section>
   `,
 })

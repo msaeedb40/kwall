@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { CrudPanelComponent } from '../../shared/components/crud-panel.component';
 import { DataTableComponent, TableColumn } from '../../shared/components/data-table.component';
 
 interface PlaybookRow {
@@ -11,7 +12,7 @@ interface PlaybookRow {
 @Component({
   selector: 'kwall-soar',
   standalone: true,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, CrudPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="soar-heading" class="kwall-container space-y-6">
@@ -26,6 +27,7 @@ interface PlaybookRow {
         [rows]="playbooks()"
         emptyTitle="No playbooks registered"
       />
+      <kwall-crud-panel endpoint="/api/v1/soar" itemLabel="Playbook" />
     </section>
   `,
 })

@@ -9,6 +9,7 @@ import { routes } from './app.routes';
 import { APP_CONFIG, DEFAULT_APP_CONFIG } from './core/config/app-config';
 import {
   retryInterceptor,
+  roleInterceptor,
   timeoutInterceptor,
   traceIdInterceptor,
   xsrfInterceptor,
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
       }),
       withInterceptors([
         traceIdInterceptor,
+        roleInterceptor,
         xsrfInterceptor,
         timeoutInterceptor,
         retryInterceptor,

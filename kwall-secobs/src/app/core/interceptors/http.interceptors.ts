@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { TimeoutError, catchError, retry, throwError, timeout, timer } from 'rxjs';
+import { AuthStateService } from '../auth/auth-state.service';
 import { APP_CONFIG } from '../config/app-config';
 
 const MUTATING_METHODS: ReadonlySet<string> = new Set([
@@ -53,6 +54,16 @@ export const xsrfInterceptor: HttpInterceptorFn = (req, next) => {
       setHeaders: { [config.xsrfHeaderName]: token },
     })
   );
+};
+
+/** Attach RBAC `X-Kwall-Role` header from active auth state (fails closed to `viewer`). */
+export const roleInterceptor: HttpInterceptorFn = (req, next) => {
+  const auth = inject(AuthStateService);
+  const role = auth.role() ?? 'viewer';
+  if (req.headers.has('X-Kwall-Role')) {
+    return next(req);
+  }
+  return next(req.clone({ setHeaders: { 'X-Kwall-Role': role } }));
 };
 
 /** Attach a correlation trace ID header for end-to-end request observability. */
